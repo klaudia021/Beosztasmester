@@ -28,8 +28,12 @@ public class HorizonsController : ControllerBase
     }
 
     [HttpGet]
-    public async Task<ActionResult<IReadOnlyList<HorizonSummaryDto>>> GetHorizons(CancellationToken cancellationToken) =>
-        Ok(await _horizonsService.GetHorizonsAsync(cancellationToken));
+    public async Task<ActionResult<IReadOnlyList<HorizonSummaryDto>>> GetHorizons(
+        [FromQuery] DateOnly? startDate,
+        [FromQuery] DateOnly? endDate,
+        [FromQuery] string? status,
+        CancellationToken cancellationToken) =>
+        Ok(await _horizonsService.GetHorizonsAsync(startDate, endDate, status, cancellationToken));
 
     [HttpGet("{id:guid}")]
     public async Task<ActionResult<HorizonResponseDto>> GetHorizon(Guid id, CancellationToken cancellationToken)

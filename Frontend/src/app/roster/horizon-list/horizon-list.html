@@ -3,12 +3,50 @@
     <span class="badge">Status: {{ status() }}</span>
 </div>
 
+<div class="toolbar" role="group" aria-label="Filter horizons">
+    <div class="field">
+        <label for="horizon-filter-start">Start date</label>
+        <input
+            id="horizon-filter-start"
+            type="date"
+            [value]="startDateFilter()"
+            (input)="updateDateFilter('start', $event)" />
+    </div>
+    <div class="field">
+        <label for="horizon-filter-end">End date</label>
+        <input
+            id="horizon-filter-end"
+            type="date"
+            [value]="endDateFilter()"
+            (input)="updateDateFilter('end', $event)" />
+    </div>
+    <div class="field">
+        <label for="horizon-filter-status">Status</label>
+        <select
+            id="horizon-filter-status"
+            [value]="statusFilter()"
+            (change)="updateStatusFilter($event)">
+            <option value="ALL">All statuses</option>
+            @for (horizonStatus of horizonStatuses; track horizonStatus) {
+            <option [value]="horizonStatus">{{ horizonStatus }}</option>
+            }
+        </select>
+    </div>
+    <button class="btn btn-ghost btn-small" type="button" (click)="clearFilters()">Clear filters</button>
+    <span class="muted">{{ horizons().length }} matching horizons</span>
+</div>
+<p class="muted">Shows horizons overlapping the selected inclusive date range.</p>
+
 @if (error()) {
 <p class="alert alert-error">{{ error() }}</p>
 } @else if (loading()) {
 <p class="muted">Loading horizons…</p>
+} @else if (hasInvalidDateRange()) {
+<p class="alert alert-error" role="alert">Start date must be on or before end date.</p>
 } @else if (horizons().length === 0) {
-<div class="empty">No horizons are available.</div>
+<div class="empty">
+    {{ hasActiveFilters() ? 'No horizons match the selected filters.' : 'No horizons are available.' }}
+</div>
 } @else {
 <div class="table-wrap">
     <table class="table">
@@ -32,7 +70,7 @@
                 </td>
                 <td>{{ durationLabel(horizon) }}</td>
                 <td>{{ horizon.orgUnitName }}</td>
-                <td><span class="badge">{{ statusLabel(horizon.status) }}</span></td>
+                <td><span class="badge">{{ horizon.status }}</span></td>
                 <td>
                     @if (horizon.hasDraftRoster) {
                     <p class="alert alert-error">Generating may overwrite an existing draft roster.</p>

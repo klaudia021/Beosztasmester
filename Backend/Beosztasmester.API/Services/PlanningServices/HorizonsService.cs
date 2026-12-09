@@ -10,7 +10,11 @@ public interface IHorizonsService
 {
     Task<HorizonResponseDto> CreateHorizonAsync(CreateHorizonRequestDto dto, CancellationToken cancellationToken);
     Task<HorizonResponseDto?> GetHorizonAsync(Guid id, CancellationToken cancellationToken);
-    Task<IReadOnlyList<HorizonSummaryDto>> GetHorizonsAsync(CancellationToken cancellationToken);
+    Task<IReadOnlyList<HorizonSummaryDto>> GetHorizonsAsync(
+        DateOnly? startDate,
+        DateOnly? endDate,
+        string? status,
+        CancellationToken cancellationToken);
     Task<StartSolveResponseDto?> StartSolveAsync(Guid horizonId, CancellationToken cancellationToken);
     Task<SolverStatusResponseDto?> GetSolverStatusAsync(Guid runId, CancellationToken cancellationToken);
 }
@@ -79,18 +83,62 @@ public class HorizonsService : IHorizonsService
         };
     }
 
-    public async Task<IReadOnlyList<HorizonSummaryDto>> GetHorizonsAsync(CancellationToken cancellationToken)
+    public async Task<IReadOnlyList<HorizonSummaryDto>> GetHorizonsAsync(
+        DateOnly? startDate,
+        DateOnly? endDate,
+        string? status,
+        CancellationToken cancellationToken)
     {
-        var horizons = await _dataContext.Horizons
+        if (startDate.HasValue && endDate.HasValue && startDate > endDate)
+        {
+            throw new ArgumentException("The horizon filter start date must be on or before its end date.");
+        }
+
+        var statusFilter = string.IsNullOrWhiteSpace(status)
+            ? null
+            : status.Trim();
+        if (statusFilter is not null &&
+            statusFilter is not ("DRAFT" or "ACTIVE" or "PUBLISHED" or "CLOSED" or "ARCHIVED"))
+        {
+            throw new ArgumentException("The horizon status filter is invalid.");
+        }
+
+        var query = _dataContext.Horizons
             .AsNoTracking()
             .Include(horizon => horizon.Department)
             .Include(horizon => horizon.RosterVersions)
+            .AsQueryable();
+
+        if (startDate is DateOnly start)
+        {
+            var startBoundary = ToUtcDate(start);
+            query = query.Where(horizon => horizon.EndDate >= startBoundary);
+        }
+
+        if (endDate is DateOnly end)
+        {
+            var endBoundary = ToUtcDate(end);
+            query = query.Where(horizon => horizon.StartDate <= endBoundary);
+        }
+
+        if (statusFilter is not null)
+        {
+            query = query.Where(horizon => horizon.Status == statusFilter);
+        }
+
+        var horizons = await query
             .OrderBy(horizon => horizon.StartDate)
             .ToListAsync(cancellationToken);
+        if (horizons.Count == 0)
+        {
+            return [];
+        }
 
+        var horizonIds = horizons.Select(horizon => horizon.Id).ToArray();
         var activeHorizonIds = await _dataContext.SolverRuns
             .AsNoTracking()
-            .Where(run => run.Status.ToUpper() == "QUEUED" || run.Status.ToUpper() == "RUNNING")
+            .Where(run => horizonIds.Contains(run.HorizonId) &&
+                (run.Status.ToUpper() == "QUEUED" || run.Status.ToUpper() == "RUNNING"))
             .Select(run => run.HorizonId)
             .Distinct()
             .ToListAsync(cancellationToken);
@@ -101,7 +149,7 @@ public class HorizonsService : IHorizonsService
             DateOnly.FromDateTime(horizon.StartDate),
             DateOnly.FromDateTime(horizon.EndDate),
             horizon.Department.Name,
-            NormalizeHorizonStatus(horizon.Status),
+            horizon.Status,
             horizon.RosterVersions.Any(version => version.Status.Equals("Draft", StringComparison.OrdinalIgnoreCase)),
             activeRuns.Contains(horizon.Id))).ToArray();
     }
@@ -280,17 +328,6 @@ public class HorizonsService : IHorizonsService
 
         return response;
     }
-
-    private static string NormalizeHorizonStatus(string status) =>
-        status.ToUpperInvariant() switch
-        {
-            "ACTIVE" => "OPEN",
-            "PUBLISHED" => "PUBLISHED",
-            "CLOSED" => "CLOSED",
-            "ARCHIVED" => "ARCHIVED",
-            "OPEN" => "OPEN",
-            _ => "DRAFT"
-        };
 
     private static DateTime ToUtcDate(DateOnly date) =>
         DateTime.SpecifyKind(date.ToDateTime(TimeOnly.MinValue), DateTimeKind.Utc);

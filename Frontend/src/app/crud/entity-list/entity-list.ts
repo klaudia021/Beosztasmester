@@ -1,4 +1,5 @@
-import { Component, computed, inject, signal } from '@angular/core';
+import { HttpErrorResponse } from '@angular/common/http';
+import { Component, computed, ElementRef, inject, signal, ViewChild } from '@angular/core';
 import { ActivatedRoute, RouterLink } from '@angular/router';
 import { CrudService } from '../crud.service';
 import type { EntityRecord } from '../crud.service';
@@ -9,7 +10,8 @@ import type { EntityConfig, FieldConfig, Option } from '../entity-config';
   selector: 'app-entity-list',
   standalone: true,
   imports: [RouterLink],
-  templateUrl: './entity-list.html'
+  templateUrl: './entity-list.html',
+  styleUrl: './entity-list.css'
 })
 export class EntityList {
   private readonly route = inject(ActivatedRoute);
@@ -20,8 +22,18 @@ export class EntityList {
   options = signal<Record<string, Option[]>>({});
   loading = signal(false);
   error = signal<string | null>(null);
+  pendingDelete = signal<EntityRecord | null>(null);
+  deleting = signal(false);
+  deleteError = signal<string | null>(null);
+
+  @ViewChild('deleteDialog') private deleteDialog?: ElementRef<HTMLDialogElement>;
 
   columns = computed(() => this.config()?.fields.filter(field => !field.hideInList) ?? []);
+  deleteName = computed(() => {
+    const config = this.config();
+    const record = this.pendingDelete();
+    return config && record ? String(record[config.labelField] ?? 'Unnamed record') : '';
+  });
 
   constructor() {
     // Runs now, and again every time the :entity part of the URL changes
@@ -84,5 +96,50 @@ export class EntityList {
   private labelFor(fieldKey: string, value: string): string {
     const option = this.options()[fieldKey]?.find(o => o.value === value);
     return option?.label ?? 'Unknown record';
+  }
+
+  openDeleteDialog(record: EntityRecord): void {
+    this.pendingDelete.set(record);
+    this.deleteError.set(null);
+    this.deleteDialog?.nativeElement.showModal();
+  }
+
+  cancelDelete(): void {
+    if (!this.deleting()) {
+      this.deleteDialog?.nativeElement.close();
+    }
+  }
+
+  preventCancelWhileDeleting(event: Event): void {
+    if (this.deleting()) {
+      event.preventDefault();
+    }
+  }
+
+  onDeleteDialogClosed(): void {
+    this.pendingDelete.set(null);
+    this.deleteError.set(null);
+    this.deleting.set(false);
+  }
+
+  confirmDelete(): void {
+    const config = this.config();
+    const record = this.pendingDelete();
+    if (!config || !record || this.deleting()) return;
+
+    this.deleting.set(true);
+    this.crud.remove(config.key, record.id).subscribe({
+      next: () => {
+        this.rows.update(rows => rows.filter(row => row.id !== record.id));
+        this.deleteDialog?.nativeElement.close();
+      },
+      error: (error: HttpErrorResponse) => {
+        console.error('Deleting record failed:', error);
+        this.deleteError.set(error.status === 409
+          ? 'This record is still referenced and cannot be deleted.'
+          : 'Deleting failed. Please try again.');
+        this.deleting.set(false);
+      }
+    });
   }
 }

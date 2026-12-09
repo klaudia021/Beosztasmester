@@ -29,8 +29,9 @@
                     }
                     <td class="actions-col">
                         <a class="btn btn-small" [routerLink]="['/', cfg.key, row.id, 'edit']">Edit</a>
-                        <a class="btn btn-small btn-danger-outline"
-                            [routerLink]="['/', cfg.key, row.id, 'delete']">Delete</a>
+                        <button class="btn btn-small btn-danger-outline" type="button" (click)="openDeleteDialog(row)">
+                            Delete
+                        </button>
                     </td>
                 </tr>
                 }
@@ -38,6 +39,29 @@
         </table>
     </div>
 }
+
+<dialog
+    #deleteDialog
+    class="confirm-dialog"
+    (cancel)="preventCancelWhileDeleting($event)"
+    (close)="onDeleteDialogClosed()">
+    @if (pendingDelete(); as record) {
+    <h2>Delete {{ cfg.singular }}</h2>
+    @if (deleteError()) {
+    <p class="alert alert-error" role="alert">{{ deleteError() }}</p>
+    }
+    <p>Are you sure you want to delete <strong>{{ deleteName() }}</strong>?</p>
+    <p class="muted">This action cannot be undone.</p>
+    <div class="actions">
+        <button class="btn btn-danger" type="button" [disabled]="deleting()" (click)="confirmDelete()">
+            Delete
+        </button>
+        <button class="btn btn-ghost" type="button" [disabled]="deleting()" (click)="cancelDelete()">
+            Cancel
+        </button>
+    </div>
+    }
+</dialog>
 } @else {
     <p class="alert alert-error">This page does not exist.</p>
 }

@@ -106,8 +106,7 @@ public sealed class EmployeeService(DataContext dataContext) : IEmployeeService
         var employee = await dataContext.Employees.FirstOrDefaultAsync(item => item.Id == id, cancellationToken);
         if (employee is null) return false;
 
-        if (await dataContext.EmployeeCompetencies.AnyAsync(item => item.EmployeeId == id, cancellationToken) ||
-            await dataContext.Unavailabilities.AnyAsync(item => item.EmployeeId == id, cancellationToken) ||
+        if (await dataContext.Unavailabilities.AnyAsync(item => item.EmployeeId == id, cancellationToken) ||
             await dataContext.Requests.AnyAsync(item => item.EmployeeId == id, cancellationToken) ||
             await dataContext.Assignments.AnyAsync(item => item.EmployeeId == id, cancellationToken))
         {

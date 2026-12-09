@@ -1,5 +1,5 @@
 import { Injectable, inject, signal } from '@angular/core';
-import { HttpClient } from '@angular/common/http';
+import { HttpClient, HttpParams } from '@angular/common/http';
 import { Observable, interval, switchMap, takeWhile } from 'rxjs';
 import { environment } from '../../environments/environment';
 
@@ -14,9 +14,15 @@ export interface HorizonSummary {
   start: string;
   end: string;
   orgUnitName: string;
-  status: 'DRAFT' | 'OPEN' | 'PUBLISHED' | 'CLOSED' | 'ARCHIVED';
+  status: 'DRAFT' | 'ACTIVE' | 'PUBLISHED' | 'CLOSED' | 'ARCHIVED';
   hasDraftRoster: boolean;
   hasActiveSolverRun: boolean;
+}
+
+export interface HorizonFilters {
+  startDate?: string;
+  endDate?: string;
+  status?: HorizonSummary['status'];
 }
 
 interface StatusResponse {
@@ -31,8 +37,12 @@ export class RosterService {
   status = signal<string>('idle');
   roster = signal<Assignment[] | null>(null);
 
-  listHorizons(): Observable<HorizonSummary[]> {
-    return this.http.get<HorizonSummary[]>(`${environment.apiUrl}/api/horizons`);
+  listHorizons(filters: HorizonFilters = {}): Observable<HorizonSummary[]> {
+    let params = new HttpParams();
+    if (filters.startDate) params = params.set('startDate', filters.startDate);
+    if (filters.endDate) params = params.set('endDate', filters.endDate);
+    if (filters.status) params = params.set('status', filters.status);
+    return this.http.get<HorizonSummary[]>(`${environment.apiUrl}/api/horizons`, { params });
   }
 
   solve(horizonId: string) {

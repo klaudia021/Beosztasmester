@@ -1,7 +1,11 @@
-import { Component, inject, signal } from '@angular/core';
+import { Component, computed, inject, signal } from '@angular/core';
+import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
+import { EMPTY, Subject, catchError, finalize, startWith, switchMap } from 'rxjs';
 import { JobTrigger } from '../job-trigger/job-trigger';
 import { RosterService } from '../roster.service';
-import type { HorizonSummary } from '../roster.service';
+import type { HorizonFilters, HorizonSummary } from '../roster.service';
+
+type HorizonStatusFilter = HorizonSummary['status'] | 'ALL';
 
 @Component({
   selector: 'app-horizon-list',
@@ -11,24 +15,51 @@ import type { HorizonSummary } from '../roster.service';
 })
 export class HorizonList {
   private readonly rosterService = inject(RosterService);
+  private readonly filterChanges = new Subject<HorizonFilters | null>();
 
   readonly horizons = signal<HorizonSummary[]>([]);
   readonly loading = signal(true);
   readonly error = signal<string | null>(null);
   readonly status = this.rosterService.status;
-
+  readonly startDateFilter = signal('');
+  readonly endDateFilter = signal('');
+  readonly statusFilter = signal<HorizonStatusFilter>('ALL');
+  readonly horizonStatuses: HorizonSummary['status'][] = [
+    'DRAFT',
+    'ACTIVE',
+    'PUBLISHED',
+    'CLOSED',
+    'ARCHIVED'
+  ];
+  readonly hasActiveFilters = computed(() =>
+    Boolean(this.startDateFilter() || this.endDateFilter()) || this.statusFilter() !== 'ALL'
+  );
+  readonly hasInvalidDateRange = computed(() =>
+    Boolean(this.startDateFilter() && this.endDateFilter() &&
+      this.startDateFilter() > this.endDateFilter())
+  );
   constructor() {
-    this.rosterService.listHorizons().subscribe({
-      next: horizons => {
-        this.horizons.set(horizons);
-        this.loading.set(false);
-      },
-      error: error => {
-        console.error('Could not load horizons:', error);
-        this.error.set('Could not load horizons. Is the backend running?');
-        this.loading.set(false);
-      }
-    });
+    this.filterChanges.pipe(
+      startWith(this.currentFilters()),
+      switchMap(filters => {
+        if (filters === null) {
+          this.loading.set(false);
+          return EMPTY;
+        }
+
+        this.loading.set(true);
+        this.error.set(null);
+        return this.rosterService.listHorizons(filters).pipe(
+          catchError(error => {
+            console.error('Could not load horizons:', error);
+            this.error.set('Could not load horizons. Is the backend running?');
+            return EMPTY;
+          }),
+          finalize(() => this.loading.set(false))
+        );
+      }),
+      takeUntilDestroyed()
+    ).subscribe(horizons => this.horizons.set(horizons));
   }
 
   durationLabel(horizon: HorizonSummary): string {
@@ -44,19 +75,42 @@ export class HorizonList {
     return `${days} ${dayLabel} (${weeks} ${weeks === 1 ? 'week' : 'weeks'})`;
   }
 
-  statusLabel(status: HorizonSummary['status']): string {
-    switch (status) {
-      case 'DRAFT':
-        return 'Draft';
-      case 'OPEN':
-        return 'Open';
-      case 'PUBLISHED':
-        return 'Published roster';
-      case 'CLOSED':
-        return 'Closed';
-      case 'ARCHIVED':
-        return 'Archived';
+  updateDateFilter(bound: 'start' | 'end', event: Event): void {
+    const value = (event.currentTarget as HTMLInputElement).value;
+    if (bound === 'start') {
+      this.startDateFilter.set(value);
+    } else {
+      this.endDateFilter.set(value);
     }
+    this.refreshHorizons();
+  }
+
+  updateStatusFilter(event: Event): void {
+    const value = (event.currentTarget as HTMLSelectElement).value;
+    this.statusFilter.set(
+      this.horizonStatuses.find(status => status === value) ?? 'ALL'
+    );
+    this.refreshHorizons();
+  }
+
+  clearFilters(): void {
+    this.startDateFilter.set('');
+    this.endDateFilter.set('');
+    this.statusFilter.set('ALL');
+    this.refreshHorizons();
+  }
+
+  private refreshHorizons(): void {
+    this.filterChanges.next(this.hasInvalidDateRange() ? null : this.currentFilters());
+  }
+
+  private currentFilters(): HorizonFilters {
+    const filters: HorizonFilters = {};
+    if (this.startDateFilter()) filters.startDate = this.startDateFilter();
+    if (this.endDateFilter()) filters.endDate = this.endDateFilter();
+    const status = this.statusFilter();
+    if (status !== 'ALL') filters.status = status;
+    return filters;
   }
 
   canGenerate(horizon: HorizonSummary): boolean {
