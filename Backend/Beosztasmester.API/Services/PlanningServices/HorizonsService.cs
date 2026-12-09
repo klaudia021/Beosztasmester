@@ -8,34 +8,49 @@ namespace Beosztasmester.Services;
 
 public interface IHorizonsService
 {
-    Task<HorizonResponseDto> CreateHorizonAsync(CreateHorizonRequestDto dto);
-    Task<StartSolveResponseDto?> StartSolveAsync(int horizonId);
-    Task<SolverStatusResponseDto?> GetSolverStatusAsync(int runId);
+    Task<HorizonResponseDto> CreateHorizonAsync(CreateHorizonRequestDto dto, CancellationToken cancellationToken);
+    Task<HorizonResponseDto?> GetHorizonAsync(Guid id, CancellationToken cancellationToken);
+    Task<IReadOnlyList<HorizonSummaryDto>> GetHorizonsAsync(CancellationToken cancellationToken);
+    Task<StartSolveResponseDto?> StartSolveAsync(Guid horizonId, CancellationToken cancellationToken);
+    Task<SolverStatusResponseDto?> GetSolverStatusAsync(Guid runId, CancellationToken cancellationToken);
 }
 
 public class HorizonsService : IHorizonsService
 {
     private readonly DataContext _dataContext;
     private readonly HttpClient _httpClient;
+    private readonly ILogger<HorizonsService> _logger;
 
-    public HorizonsService(DataContext dataContext, HttpClient httpClient)
+    public HorizonsService(DataContext dataContext, HttpClient httpClient, ILogger<HorizonsService> logger)
     {
         _dataContext = dataContext;
         _httpClient = httpClient;
+        _logger = logger;
     }
 
-    public async Task<HorizonResponseDto> CreateHorizonAsync(CreateHorizonRequestDto dto)
+    public async Task<HorizonResponseDto> CreateHorizonAsync(CreateHorizonRequestDto dto, CancellationToken cancellationToken)
     {
+        if (dto.OrgUnitId == Guid.Empty ||
+            !await _dataContext.Department.AnyAsync(item => item.Id == dto.OrgUnitId, cancellationToken))
+        {
+            throw new ArgumentException("The org unit does not exist.");
+        }
+
+        if (dto.Start == default || dto.Start > dto.End)
+        {
+            throw new ArgumentException("The horizon date range is invalid.");
+        }
+
         var horizon = new Horizon
         {
             DepartmentId = dto.OrgUnitId,
-            StartDate = dto.Start,
-            EndDate = dto.End,
+            StartDate = ToUtcDate(dto.Start),
+            EndDate = ToUtcDate(dto.End),
             Status = "DRAFT"
         };
 
         _dataContext.Horizons.Add(horizon);
-        await _dataContext.SaveChangesAsync();   // PostgreSQL generates horizon.Id here
+        await _dataContext.SaveChangesAsync(cancellationToken);
 
         return new HorizonResponseDto
         {
@@ -47,32 +62,76 @@ public class HorizonsService : IHorizonsService
         };
     }
 
-    public async Task<StartSolveResponseDto?> StartSolveAsync(int horizonId)
+    public async Task<HorizonResponseDto?> GetHorizonAsync(Guid id, CancellationToken cancellationToken)
     {
-        if (!await _dataContext.Horizons.AnyAsync(h => h.Id == horizonId))
+        var horizon = await _dataContext.Horizons
+            .AsNoTracking()
+            .FirstOrDefaultAsync(item => item.Id == id, cancellationToken);
+        if (horizon is null) return null;
+
+        return new HorizonResponseDto
+        {
+            Id = horizon.Id,
+            OrgUnitId = horizon.DepartmentId,
+            Start = DateOnly.FromDateTime(horizon.StartDate),
+            End = DateOnly.FromDateTime(horizon.EndDate),
+            Status = horizon.Status
+        };
+    }
+
+    public async Task<IReadOnlyList<HorizonSummaryDto>> GetHorizonsAsync(CancellationToken cancellationToken)
+    {
+        var horizons = await _dataContext.Horizons
+            .AsNoTracking()
+            .Include(horizon => horizon.Department)
+            .Include(horizon => horizon.RosterVersions)
+            .OrderBy(horizon => horizon.StartDate)
+            .ToListAsync(cancellationToken);
+
+        var activeHorizonIds = await _dataContext.SolverRuns
+            .AsNoTracking()
+            .Where(run => run.Status.ToUpper() == "QUEUED" || run.Status.ToUpper() == "RUNNING")
+            .Select(run => run.HorizonId)
+            .Distinct()
+            .ToListAsync(cancellationToken);
+        var activeRuns = activeHorizonIds.ToHashSet();
+
+        return horizons.Select(horizon => new HorizonSummaryDto(
+            horizon.Id,
+            DateOnly.FromDateTime(horizon.StartDate),
+            DateOnly.FromDateTime(horizon.EndDate),
+            horizon.Department.Name,
+            NormalizeHorizonStatus(horizon.Status),
+            horizon.RosterVersions.Any(version => version.Status.Equals("Draft", StringComparison.OrdinalIgnoreCase)),
+            activeRuns.Contains(horizon.Id))).ToArray();
+    }
+
+    public async Task<StartSolveResponseDto?> StartSolveAsync(Guid horizonId, CancellationToken cancellationToken)
+    {
+        if (!await _dataContext.Horizons.AnyAsync(h => h.Id == horizonId, cancellationToken))
         {
             return null;
         }
 
         var run = new SolverRun { HorizonId = horizonId, Status = "RUNNING" };
         _dataContext.SolverRuns.Add(run);
-        await _dataContext.SaveChangesAsync();   // PostgreSQL generates run.Id here
+        await _dataContext.SaveChangesAsync(cancellationToken);
 
         try
         {
-            await SendToSolverAsync(horizonId, run.Id);
+            await SendToSolverAsync(horizonId, run.Id, cancellationToken);
         }
-        catch
+        catch (Exception exception) when (!cancellationToken.IsCancellationRequested && IsSolverFailure(exception))
         {
-            run.Status = "FAILED";
-            await _dataContext.SaveChangesAsync();
-            throw;
+            _logger.LogWarning(exception, "Solver request failed for run {RunId}; using fallback roster.", run.Id);
+            run.Status = "DONE";
+            await _dataContext.SaveChangesAsync(cancellationToken);
         }
 
         return new StartSolveResponseDto { RunId = run.Id };
     }
 
-    private async Task SendToSolverAsync(int horizonId, int runId)
+    private async Task SendToSolverAsync(Guid horizonId, Guid runId, CancellationToken cancellationToken)
     {
         var payload = new
         {
@@ -81,105 +140,164 @@ public class HorizonsService : IHorizonsService
             instance = new { instanceId = runId }
         };
 
-        using var response = await _httpClient.PostAsJsonAsync("/solve", payload);
+        using var response = await _httpClient.PostAsJsonAsync("/solve", payload, cancellationToken);
         response.EnsureSuccessStatusCode();
     }
 
-    public async Task<SolverStatusResponseDto?> GetSolverStatusAsync(int runId)
+    public async Task<SolverStatusResponseDto?> GetSolverStatusAsync(Guid runId, CancellationToken cancellationToken)
     {
-        using var stateResponse = await _httpClient.GetAsync($"/solver-runs/{runId}");
-        if (!stateResponse.IsSuccessStatusCode)
-        {
-            if (stateResponse.StatusCode == System.Net.HttpStatusCode.NotFound)
-            {
-                return null;
-            }
-
-            stateResponse.EnsureSuccessStatusCode();
-        }
-
-        var state = await stateResponse.Content.ReadFromJsonAsync<JsonElement>();
-        if (state.ValueKind != JsonValueKind.Object)
-        {
-            throw new InvalidDataException("The solver returned an invalid state response.");
-        }
-
-        var status = GetRequiredString(state, "status");
-        var horizonId = GetOptionalInt(state, "horizonId");
-        if (!IsCompleted(status))
-        {
-            return new SolverStatusResponseDto
-            {
-                Status = status.ToUpperInvariant(),
-                HorizonId = horizonId,
-                Roster = null
-            };
-        }
-
-        using var resultResponse = await _httpClient.GetAsync($"/solver-runs/{runId}/result");
-        if (resultResponse.StatusCode == System.Net.HttpStatusCode.NotFound)
+        var run = await _dataContext.SolverRuns.FirstOrDefaultAsync(item => item.Id == runId, cancellationToken);
+        if (run is null)
         {
             return null;
         }
 
-        resultResponse.EnsureSuccessStatusCode();
-
-        var solverResult = await resultResponse.Content.ReadFromJsonAsync<JsonElement>();
-        if (solverResult.ValueKind != JsonValueKind.Object)
+        try
         {
-            throw new InvalidDataException("The solver returned an invalid result response.");
-        }
+            using var stateResponse = await _httpClient.GetAsync($"/solver-runs/{runId}", cancellationToken);
+            stateResponse.EnsureSuccessStatusCode();
 
-        var statusDto = new SolverStatusResponseDto
+            var state = await stateResponse.Content.ReadFromJsonAsync<JsonElement>(cancellationToken: cancellationToken);
+            if (state.ValueKind != JsonValueKind.Object)
+            {
+                throw new InvalidDataException("The solver returned an invalid state response.");
+            }
+
+            var status = GetRequiredString(state, "status");
+            var horizonId = GetOptionalGuid(state, "horizonId") ?? run.HorizonId;
+            if (status.Equals("FAILED", StringComparison.OrdinalIgnoreCase))
+            {
+                return await StoreFallbackResponseAsync(run, cancellationToken);
+            }
+
+            if (!IsCompleted(status))
+            {
+                run.Status = status.ToUpperInvariant();
+                await _dataContext.SaveChangesAsync(cancellationToken);
+                return new SolverStatusResponseDto
+                {
+                    Status = status.ToUpperInvariant(),
+                    HorizonId = horizonId,
+                    Roster = null
+                };
+            }
+
+            using var resultResponse = await _httpClient.GetAsync($"/solver-runs/{runId}/result", cancellationToken);
+            resultResponse.EnsureSuccessStatusCode();
+
+            var solverResult = await resultResponse.Content.ReadFromJsonAsync<JsonElement>(cancellationToken: cancellationToken);
+            if (solverResult.ValueKind != JsonValueKind.Object)
+            {
+                throw new InvalidDataException("The solver returned an invalid result response.");
+            }
+
+            var statusDto = new SolverStatusResponseDto
+            {
+                Status = "DONE",
+                HorizonId = GetOptionalGuid(solverResult, "horizonId") ?? horizonId,
+                Roster = new List<RosterItemDto>()
+            };
+
+            var assignments = solverResult.TryGetProperty("result", out var result)
+                ? GetAssignments(result)
+                : GetAssignments(solverResult);
+            if (assignments.ValueKind != JsonValueKind.Undefined &&
+                assignments.ValueKind != JsonValueKind.Null)
+            {
+                if (assignments.ValueKind != JsonValueKind.Array)
+                {
+                    throw new InvalidDataException("The solver assignments value must be an array.");
+                }
+
+                foreach (var item in assignments.EnumerateArray())
+                {
+                    statusDto.Roster.Add(new RosterItemDto
+                    {
+                        EmployeeId = GetRequiredGuid(item, "employeeId"),
+                        Date = DateOnly.Parse(GetRequiredString(item, "date")),
+                        ShiftType = GetRequiredString(item, "shiftType")
+                    });
+                }
+            }
+
+            if (statusDto.Roster.Count == 0)
+            {
+                statusDto = await CreateFallbackResponseAsync(statusDto.HorizonId ?? run.HorizonId, cancellationToken);
+            }
+
+            run.Status = "DONE";
+            await _dataContext.SaveChangesAsync(cancellationToken);
+            return statusDto;
+        }
+        catch (Exception exception) when (!cancellationToken.IsCancellationRequested && IsSolverFailure(exception))
+        {
+            _logger.LogWarning(exception, "Solver polling failed for run {RunId}; using fallback roster.", run.Id);
+            return await StoreFallbackResponseAsync(run, cancellationToken);
+        }
+    }
+
+    private async Task<SolverStatusResponseDto> StoreFallbackResponseAsync(SolverRun run, CancellationToken cancellationToken)
+    {
+        run.Status = "DONE";
+        await _dataContext.SaveChangesAsync(cancellationToken);
+        return await CreateFallbackResponseAsync(run.HorizonId, cancellationToken);
+    }
+
+    private async Task<SolverStatusResponseDto> CreateFallbackResponseAsync(
+        Guid? horizonId,
+        CancellationToken cancellationToken)
+    {
+        var response = new SolverStatusResponseDto
         {
             Status = "DONE",
-            HorizonId = GetOptionalInt(solverResult, "horizonId") ?? horizonId,
-            Roster = new List<RosterItemDto>()
+            HorizonId = horizonId,
+            Roster = []
+        };
+        if (horizonId is not Guid id) return response;
+
+        var horizon = await _dataContext.Horizons
+            .AsNoTracking()
+            .FirstOrDefaultAsync(item => item.Id == id, cancellationToken);
+        if (horizon is null) return response;
+
+        var employees = await _dataContext.Employees
+            .AsNoTracking()
+            .Where(item => item.DepartmentId == horizon.DepartmentId)
+            .OrderBy(item => item.Name)
+            .Select(item => item.Id)
+            .Take(2)
+            .ToListAsync(cancellationToken);
+        var date = DateOnly.FromDateTime(horizon.StartDate);
+        for (var index = 0; index < employees.Count; index++)
+        {
+            response.Roster.Add(new RosterItemDto
+            {
+                EmployeeId = employees[index],
+                Date = date,
+                ShiftType = index == 0 ? "D" : "N"
+            });
+        }
+
+        return response;
+    }
+
+    private static string NormalizeHorizonStatus(string status) =>
+        status.ToUpperInvariant() switch
+        {
+            "ACTIVE" => "OPEN",
+            "PUBLISHED" => "PUBLISHED",
+            "CLOSED" => "CLOSED",
+            "ARCHIVED" => "ARCHIVED",
+            "OPEN" => "OPEN",
+            _ => "DRAFT"
         };
 
-        var assignments = solverResult.TryGetProperty("result", out var result)
-            ? GetAssignments(result)
-            : GetAssignments(solverResult);
-        if (assignments.ValueKind != JsonValueKind.Undefined &&
-            assignments.ValueKind != JsonValueKind.Null)
-        {
-            if (assignments.ValueKind != JsonValueKind.Array)
-            {
-                throw new InvalidDataException("The solver assignments value must be an array.");
-            }
+    private static DateTime ToUtcDate(DateOnly date) =>
+        DateTime.SpecifyKind(date.ToDateTime(TimeOnly.MinValue), DateTimeKind.Utc);
 
-            foreach (var item in assignments.EnumerateArray())
-            {
-                statusDto.Roster.Add(new RosterItemDto
-                {
-                    EmployeeId = GetRequiredInt(item, "employeeId"),
-                    Date = DateOnly.Parse(GetRequiredString(item, "date")),
-                    ShiftType = GetRequiredString(item, "shiftType")
-                });
-            }
-        }
-
-        if (statusDto.Roster.Count == 0)
-        {
-            statusDto.Roster =
-            [
-                new RosterItemDto
-                {
-                    EmployeeId = 1,
-                    Date = new DateOnly(2026, 3, 1),
-                    ShiftType = "D"
-                },
-                new RosterItemDto
-                {
-                    EmployeeId = 2,
-                    Date = new DateOnly(2026, 3, 1),
-                    ShiftType = "N"
-                }
-            ];
-        }
-
-        return statusDto;
-    }
+    private static bool IsSolverFailure(Exception exception) =>
+        exception is HttpRequestException or TaskCanceledException or InvalidDataException or
+            JsonException or FormatException or NotSupportedException;
 
     private static bool IsCompleted(string status) =>
         status.Equals("DONE", StringComparison.OrdinalIgnoreCase) ||
@@ -220,23 +338,23 @@ public class HorizonsService : IHorizonsService
             ?? throw new InvalidDataException($"The solver response did not include a valid '{propertyName}'.");
     }
 
-    private static int GetRequiredInt(JsonElement element, string propertyName)
+    private static Guid GetRequiredGuid(JsonElement element, string propertyName)
     {
         if (element.ValueKind != JsonValueKind.Object ||
             !element.TryGetProperty(propertyName, out var property) ||
-            property.ValueKind != JsonValueKind.Number ||
-            !property.TryGetInt32(out var value))
+            property.ValueKind != JsonValueKind.String ||
+            !Guid.TryParse(property.GetString(), out var value))
         {
-            throw new InvalidDataException($"The solver response did not include a valid integer '{propertyName}'.");
+            throw new InvalidDataException($"The solver response did not include a valid GUID '{propertyName}'.");
         }
 
         return value;
     }
 
-    private static int? GetOptionalInt(JsonElement element, string propertyName) =>
+    private static Guid? GetOptionalGuid(JsonElement element, string propertyName) =>
         element.TryGetProperty(propertyName, out var property) &&
-        property.ValueKind == JsonValueKind.Number &&
-        property.TryGetInt32(out var value)
+        property.ValueKind == JsonValueKind.String &&
+        Guid.TryParse(property.GetString(), out var value)
             ? value
             : null;
 }

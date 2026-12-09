@@ -19,19 +19,32 @@ public class HorizonsController : ControllerBase
     /// POST /api/horizons — Új horizont létrehozása
     /// </summary>
     [HttpPost]
-    public async Task<ActionResult<HorizonResponseDto>> CreateHorizon([FromBody] CreateHorizonRequestDto dto)
+    public async Task<ActionResult<HorizonResponseDto>> CreateHorizon(
+        [FromBody] CreateHorizonRequestDto dto,
+        CancellationToken cancellationToken)
     {
-        var result = await _horizonsService.CreateHorizonAsync(dto);
-        return CreatedAtAction(nameof(CreateHorizon), new { id = result.Id }, result);
+        var result = await _horizonsService.CreateHorizonAsync(dto, cancellationToken);
+        return CreatedAtAction(nameof(GetHorizon), new { id = result.Id }, result);
+    }
+
+    [HttpGet]
+    public async Task<ActionResult<IReadOnlyList<HorizonSummaryDto>>> GetHorizons(CancellationToken cancellationToken) =>
+        Ok(await _horizonsService.GetHorizonsAsync(cancellationToken));
+
+    [HttpGet("{id:guid}")]
+    public async Task<ActionResult<HorizonResponseDto>> GetHorizon(Guid id, CancellationToken cancellationToken)
+    {
+        var result = await _horizonsService.GetHorizonAsync(id, cancellationToken);
+        return result is null ? NotFound() : Ok(result);
     }
 
     /// <summary>
     /// POST /api/horizons/{id}/solve — Solver indítása (202 Accepted)
     /// </summary>
-    [HttpPost("{id:int}/solve")]
-    public async Task<ActionResult<StartSolveResponseDto>> StartSolve(int id)
+    [HttpPost("{id:guid}/solve")]
+    public async Task<ActionResult<StartSolveResponseDto>> StartSolve(Guid id, CancellationToken cancellationToken)
     {
-        var result = await _horizonsService.StartSolveAsync(id);
+        var result = await _horizonsService.StartSolveAsync(id, cancellationToken);
         if (result == null)
         {
             return NotFound(new { error = $"Entity not found with id '{id}' - StartSolve function" });
@@ -41,12 +54,12 @@ public class HorizonsController : ControllerBase
     }
 
     /// <summary>
-    /// GET /api/horizons/{runId} — Solver állapot lekérdezése (Polling)
+    /// GET /api/solver-runs/{runId} — Solver state polling.
     /// </summary>
-    [HttpGet("{runId:int}")]
-    public async Task<ActionResult<SolverStatusResponseDto>> GetStatus(int runId)
+    [HttpGet("~/api/solver-runs/{runId:guid}")]
+    public async Task<ActionResult<SolverStatusResponseDto>> GetStatus(Guid runId, CancellationToken cancellationToken)
     {
-        var result = await _horizonsService.GetSolverStatusAsync(runId);
+        var result = await _horizonsService.GetSolverStatusAsync(runId, cancellationToken);
 
         if (result == null)
         {

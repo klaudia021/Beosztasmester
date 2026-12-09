@@ -2,8 +2,8 @@ namespace Beosztasmester.Models.DTOs;
 
 public class HorizonDto
 {
-    public int Id { get; set; }
-    public int DepartmentId { get; set; }
+    public Guid Id { get; set; }
+    public Guid DepartmentId { get; set; }
     public DateTime StartDate { get; set; }
     public int Days { get; set; }
     public string Status { get; set; } = "Draft";
@@ -11,17 +11,26 @@ public class HorizonDto
 
 public class CreateHorizonRequestDto
 {
-    public int OrgUnitId { get; set; }
-    public DateTime Start { get; set; }
-    public DateTime End { get; set; }
+    public Guid OrgUnitId { get; set; }
+    public DateOnly Start { get; set; }
+    public DateOnly End { get; set; }
 }
 
 public class HorizonResponseDto
 {
-    public int Id { get; set; }
-    public int OrgUnitId { get; set; }
-    public DateTime Start { get; set; }
-    public DateTime End { get; set; }
+    public Guid Id { get; set; }
+    public Guid OrgUnitId { get; set; }
+    public DateOnly Start { get; set; }
+    public DateOnly End { get; set; }
     public string Status { get; set; } = "DRAFT";
 }
+
+public sealed record HorizonSummaryDto(
+    Guid Id,
+    DateOnly Start,
+    DateOnly End,
+    string OrgUnitName,
+    string Status,
+    bool HasDraftRoster,
+    bool HasActiveSolverRun);
 

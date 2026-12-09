@@ -21,21 +21,23 @@ public class UnavailabilitiesController : ControllerBase
     /// </summary>
     [HttpGet]
     public async Task<ActionResult<IEnumerable<UnavailabilityDto>>> GetUnavailabilities(
-        [FromQuery] int? employeeId,
+        [FromQuery] Guid? employeeId,
         [FromQuery] DateTime? fromDate,
-        [FromQuery] DateTime? toDate)
+        [FromQuery] DateTime? toDate,
+        CancellationToken cancellationToken)
     {
-        var results = await _unavailabilitiesService.GetUnavailabilitiesAsync(employeeId, fromDate, toDate);
+        var results = await _unavailabilitiesService.GetUnavailabilitiesAsync(
+            employeeId, fromDate, toDate, cancellationToken);
         return Ok(results);
     }
 
     /// <summary>
     /// Konkrét elérhetetlenség lekérdezése ID alapján
     /// </summary>
-    [HttpGet("{id:int}")]
-    public async Task<ActionResult<UnavailabilityDto>> GetUnavailability(int id)
+    [HttpGet("{id:guid}")]
+    public async Task<ActionResult<UnavailabilityDto>> GetUnavailability(Guid id, CancellationToken cancellationToken)
     {
-        var result = await _unavailabilitiesService.GetUnavailabilityByIdAsync(id);
+        var result = await _unavailabilitiesService.GetUnavailabilityByIdAsync(id, cancellationToken);
         if (result == null) return NotFound();
 
         return Ok(result);
@@ -45,24 +47,31 @@ public class UnavailabilitiesController : ControllerBase
     /// Új elérhetetlenség (szabadság, betegség stb.) rögzítése
     /// </summary>
     [HttpPost]
-    public async Task<ActionResult<UnavailabilityDto>> CreateUnavailability([FromBody] CreateUnavailabilityDto dto)
+    public async Task<ActionResult<UnavailabilityDto>> CreateUnavailability(
+        [FromBody] CreateUnavailabilityDto dto,
+        CancellationToken cancellationToken)
     {
-        if (dto.StartDate > dto.EndDate)
-        {
-            return BadRequest(new { message = "A kezdő dátum nem lehet későbbi a záró dátumnál!" });
-        }
-
-        var result = await _unavailabilitiesService.CreateUnavailabilityAsync(dto);
+        var result = await _unavailabilitiesService.CreateUnavailabilityAsync(dto, cancellationToken);
         return CreatedAtAction(nameof(GetUnavailability), new { id = result.Id }, result);
+    }
+
+    [HttpPut("{id:guid}")]
+    public async Task<ActionResult<UnavailabilityDto>> UpdateUnavailability(
+        Guid id,
+        [FromBody] CreateUnavailabilityDto dto,
+        CancellationToken cancellationToken)
+    {
+        var result = await _unavailabilitiesService.UpdateUnavailabilityAsync(id, dto, cancellationToken);
+        return result is null ? NotFound() : Ok(result);
     }
 
     /// <summary>
     /// Elérhetetlenség törlése
     /// </summary>
-    [HttpDelete("{id:int}")]
-    public async Task<IActionResult> DeleteUnavailability(int id)
+    [HttpDelete("{id:guid}")]
+    public async Task<IActionResult> DeleteUnavailability(Guid id, CancellationToken cancellationToken)
     {
-        var deleted = await _unavailabilitiesService.DeleteUnavailabilityAsync(id);
+        var deleted = await _unavailabilitiesService.DeleteUnavailabilityAsync(id, cancellationToken);
         if (!deleted) return NotFound();
 
         return NoContent();

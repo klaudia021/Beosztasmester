@@ -24,6 +24,25 @@ public class DataContext : DbContext
     public DataContext(DbContextOptions<DataContext> options) : base(options)
     {
     }
+
+    protected override void OnModelCreating(ModelBuilder modelBuilder)
+    {
+        modelBuilder.Entity<Competency>()
+            .HasIndex(competency => competency.Code)
+            .IsUnique();
+
+        foreach (var entityType in modelBuilder.Model.GetEntityTypes())
+        {
+            var idProperty = entityType.FindProperty("Id");
+            if (idProperty?.ClrType == typeof(Guid) &&
+                entityType.FindPrimaryKey()?.Properties.SingleOrDefault() == idProperty)
+            {
+                modelBuilder.Entity(entityType.ClrType)
+                    .Property<Guid>("Id")
+                    .HasDefaultValueSql("gen_random_uuid()");
+            }
+        }
+    }
 }
 
 

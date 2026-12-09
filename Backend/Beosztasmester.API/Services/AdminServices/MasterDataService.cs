@@ -1,3 +1,5 @@
+using System.Globalization;
+using Beosztasmester.Exceptions;
 using Beosztasmester.Models;
 using Beosztasmester.Models.Data;
 using Beosztasmester.Models.DTOs;
@@ -7,180 +9,278 @@ namespace Beosztasmester.Services;
 
 public interface IMasterDataService
 {
-    // Departments
-    Task<IEnumerable<DepartmentDto>> GetDepartmentsAsync();
-    Task<DepartmentDto?> GetDepartmentByIdAsync(int id);
-    Task<DepartmentDto> CreateDepartmentAsync(CreateDepartmentDto dto);
+    Task<IReadOnlyList<DepartmentDto>> GetDepartmentsAsync(CancellationToken cancellationToken);
+    Task<DepartmentDto?> GetDepartmentByIdAsync(Guid id, CancellationToken cancellationToken);
+    Task<DepartmentDto> CreateDepartmentAsync(CreateDepartmentDto dto, CancellationToken cancellationToken);
+    Task<DepartmentDto?> UpdateDepartmentAsync(Guid id, CreateDepartmentDto dto, CancellationToken cancellationToken);
+    Task<bool> DeleteDepartmentAsync(Guid id, CancellationToken cancellationToken);
 
-    // Skills
-    Task<IEnumerable<SkillDto>> GetSkillsAsync();
-    Task<SkillDto?> GetSkillByIdAsync(int id);
-    Task<SkillDto> CreateSkillAsync(CreateSkillDto dto);
+    Task<IReadOnlyList<SkillDto>> GetSkillsAsync(CancellationToken cancellationToken);
+    Task<SkillDto?> GetSkillByIdAsync(Guid id, CancellationToken cancellationToken);
+    Task<SkillDto> CreateSkillAsync(CreateSkillDto dto, CancellationToken cancellationToken);
+    Task<SkillDto?> UpdateSkillAsync(Guid id, CreateSkillDto dto, CancellationToken cancellationToken);
+    Task<bool> DeleteSkillAsync(Guid id, CancellationToken cancellationToken);
 
-    // ShiftTypes
-    Task<IEnumerable<ShiftTypeDto>> GetShiftTypesAsync(int? departmentId);
-    Task<ShiftTypeDto?> GetShiftTypeByIdAsync(int id);
-    Task<ShiftTypeDto> CreateShiftTypeAsync(CreateShiftTypeDto dto);
+    Task<IReadOnlyList<ShiftTypeDto>> GetShiftTypesAsync(Guid? departmentId, CancellationToken cancellationToken);
+    Task<ShiftTypeDto?> GetShiftTypeByIdAsync(Guid id, CancellationToken cancellationToken);
+    Task<ShiftTypeDto> CreateShiftTypeAsync(CreateShiftTypeDto dto, CancellationToken cancellationToken);
+    Task<ShiftTypeDto?> UpdateShiftTypeAsync(Guid id, CreateShiftTypeDto dto, CancellationToken cancellationToken);
+    Task<bool> DeleteShiftTypeAsync(Guid id, CancellationToken cancellationToken);
 }
 
-public class MasterDataService : IMasterDataService
+public sealed class MasterDataService(DataContext dataContext) : IMasterDataService
 {
-    private readonly DataContext _dataContext;
-
-    public MasterDataService(DataContext c)
+    public async Task<IReadOnlyList<DepartmentDto>> GetDepartmentsAsync(CancellationToken cancellationToken)
     {
-        _dataContext = c;
+        var departments = await dataContext.Department.AsNoTracking()
+            .Include(item => item.ParentUnit)
+            .OrderBy(item => item.Name)
+            .ToListAsync(cancellationToken);
+        return departments.Select(ToDepartmentDto).ToArray();
     }
-    public async Task<IEnumerable<DepartmentDto>> GetDepartmentsAsync()
-    {
-        return await _dataContext.Department
-            .Select(d => new DepartmentDto
-            {
-                Id = d.Id,
-                Name = d.Name,
-                ParentId = d.ParentId
-            }).ToListAsync();
-    }
-    public async Task<DepartmentDto?> GetDepartmentByIdAsync(int id)
-    {
-        var dept = await _dataContext.Department.FindAsync(id);
-        if (dept == null) return null;
 
-        return new DepartmentDto
+    public async Task<DepartmentDto?> GetDepartmentByIdAsync(Guid id, CancellationToken cancellationToken)
+    {
+        var department = await dataContext.Department.AsNoTracking()
+            .Include(item => item.ParentUnit)
+            .FirstOrDefaultAsync(item => item.Id == id, cancellationToken);
+        return department is null ? null : ToDepartmentDto(department);
+    }
+
+    public async Task<DepartmentDto> CreateDepartmentAsync(CreateDepartmentDto dto, CancellationToken cancellationToken)
+    {
+        await ValidateDepartmentAsync(dto, null, cancellationToken);
+        var department = new Department { Name = dto.Name.Trim(), ParentId = dto.ParentId };
+        dataContext.Department.Add(department);
+        await dataContext.SaveChangesAsync(cancellationToken);
+        return (await GetDepartmentByIdAsync(department.Id, cancellationToken))!;
+    }
+
+    public async Task<DepartmentDto?> UpdateDepartmentAsync(Guid id, CreateDepartmentDto dto, CancellationToken cancellationToken)
+    {
+        var department = await dataContext.Department.FirstOrDefaultAsync(item => item.Id == id, cancellationToken);
+        if (department is null) return null;
+        await ValidateDepartmentAsync(dto, id, cancellationToken);
+        department.Name = dto.Name.Trim();
+        department.ParentId = dto.ParentId;
+        await dataContext.SaveChangesAsync(cancellationToken);
+        return await GetDepartmentByIdAsync(id, cancellationToken);
+    }
+
+    public async Task<bool> DeleteDepartmentAsync(Guid id, CancellationToken cancellationToken)
+    {
+        var department = await dataContext.Department.FirstOrDefaultAsync(item => item.Id == id, cancellationToken);
+        if (department is null) return false;
+        if (await dataContext.Department.AnyAsync(item => item.ParentId == id, cancellationToken) ||
+            await dataContext.Employees.AnyAsync(item => item.DepartmentId == id, cancellationToken) ||
+            await dataContext.ShiftTypes.AnyAsync(item => item.DepartmentId == id, cancellationToken) ||
+            await dataContext.Horizons.AnyAsync(item => item.DepartmentId == id, cancellationToken) ||
+            await dataContext.Rules.AnyAsync(item => item.DepartmentId == id, cancellationToken) ||
+            await dataContext.Demands.AnyAsync(item => item.DepartmentId == id, cancellationToken) ||
+            await dataContext.DemandTemplates.AnyAsync(item => item.DepartmentId == id, cancellationToken))
         {
-            Id = dept.Id,
-            Name = dept.Name,
-            ParentId = dept.ParentId
-        };
+            throw new ResourceConflictException("Org unit is still referenced.");
+        }
+
+        dataContext.Department.Remove(department);
+        await dataContext.SaveChangesAsync(cancellationToken);
+        return true;
     }
 
-    public async Task<DepartmentDto> CreateDepartmentAsync(CreateDepartmentDto dto)
+    public async Task<IReadOnlyList<SkillDto>> GetSkillsAsync(CancellationToken cancellationToken) =>
+        await dataContext.Competencies.AsNoTracking()
+            .OrderBy(item => item.Name)
+            .Select(item => new SkillDto { Id = item.Id, Code = item.Code, Name = item.Name })
+            .ToListAsync(cancellationToken);
+
+    public async Task<SkillDto?> GetSkillByIdAsync(Guid id, CancellationToken cancellationToken)
     {
-        var department = new Department
+        var skill = await dataContext.Competencies.AsNoTracking()
+            .FirstOrDefaultAsync(item => item.Id == id, cancellationToken);
+        return skill is null ? null : ToSkillDto(skill);
+    }
+
+    public async Task<SkillDto> CreateSkillAsync(CreateSkillDto dto, CancellationToken cancellationToken)
+    {
+        await EnsureSkillCodeAvailableAsync(dto.Code, null, cancellationToken);
+        var skill = new Competency { Code = dto.Code.Trim(), Name = dto.Name.Trim() };
+        dataContext.Competencies.Add(skill);
+        await dataContext.SaveChangesAsync(cancellationToken);
+        return ToSkillDto(skill);
+    }
+
+    public async Task<SkillDto?> UpdateSkillAsync(Guid id, CreateSkillDto dto, CancellationToken cancellationToken)
+    {
+        var skill = await dataContext.Competencies.FirstOrDefaultAsync(item => item.Id == id, cancellationToken);
+        if (skill is null) return null;
+        await EnsureSkillCodeAvailableAsync(dto.Code, id, cancellationToken);
+        skill.Code = dto.Code.Trim();
+        skill.Name = dto.Name.Trim();
+        await dataContext.SaveChangesAsync(cancellationToken);
+        return ToSkillDto(skill);
+    }
+
+    public async Task<bool> DeleteSkillAsync(Guid id, CancellationToken cancellationToken)
+    {
+        var skill = await dataContext.Competencies.FirstOrDefaultAsync(item => item.Id == id, cancellationToken);
+        if (skill is null) return false;
+        if (await dataContext.EmployeeCompetencies.AnyAsync(item => item.CompetencyId == id, cancellationToken) ||
+            await dataContext.Demands.AnyAsync(item => item.CompetencyId == id, cancellationToken) ||
+            await dataContext.DemandTemplates.AnyAsync(item => item.CompetencyId == id, cancellationToken))
         {
-            Name = dto.Name,
-            ParentId = dto.ParentId
+            throw new ResourceConflictException("Competency is still referenced.");
+        }
+
+        dataContext.Competencies.Remove(skill);
+        await dataContext.SaveChangesAsync(cancellationToken);
+        return true;
+    }
+
+    public async Task<IReadOnlyList<ShiftTypeDto>> GetShiftTypesAsync(
+        Guid? departmentId,
+        CancellationToken cancellationToken)
+    {
+        var query = dataContext.ShiftTypes.AsNoTracking()
+            .Include(item => item.Department).AsQueryable();
+        if (departmentId.HasValue)
+        {
+            query = query.Where(item => item.DepartmentId == departmentId.Value);
+        }
+
+        var shiftTypes = await query.OrderBy(item => item.Code).ToListAsync(cancellationToken);
+        return shiftTypes.Select(ToShiftTypeDto).ToArray();
+    }
+
+    public async Task<ShiftTypeDto?> GetShiftTypeByIdAsync(Guid id, CancellationToken cancellationToken)
+    {
+        var shiftType = await dataContext.ShiftTypes.AsNoTracking()
+            .Include(item => item.Department)
+            .FirstOrDefaultAsync(item => item.Id == id, cancellationToken);
+        return shiftType is null ? null : ToShiftTypeDto(shiftType);
+    }
+
+    public async Task<ShiftTypeDto> CreateShiftTypeAsync(CreateShiftTypeDto dto, CancellationToken cancellationToken)
+    {
+        await ValidateShiftTypeAsync(dto, cancellationToken);
+        var shiftType = new ShiftType
+        {
+            DepartmentId = dto.OrgUnitId,
+            Code = dto.Code.Trim(),
+            StartTime = ParseTime(dto.Start),
+            EndTime = ParseTime(dto.End),
+            DurationMinutes = dto.DurationMin,
+            IsNightShift = dto.Night
         };
+        dataContext.ShiftTypes.Add(shiftType);
+        await dataContext.SaveChangesAsync(cancellationToken);
+        return (await GetShiftTypeByIdAsync(shiftType.Id, cancellationToken))!;
+    }
 
-        _dataContext.Department.Add(department);
-        await _dataContext.SaveChangesAsync();
+    public async Task<ShiftTypeDto?> UpdateShiftTypeAsync(Guid id, CreateShiftTypeDto dto, CancellationToken cancellationToken)
+    {
+        var shiftType = await dataContext.ShiftTypes.FirstOrDefaultAsync(item => item.Id == id, cancellationToken);
+        if (shiftType is null) return null;
+        await ValidateShiftTypeAsync(dto, cancellationToken);
+        shiftType.DepartmentId = dto.OrgUnitId;
+        shiftType.Code = dto.Code.Trim();
+        shiftType.StartTime = ParseTime(dto.Start);
+        shiftType.EndTime = ParseTime(dto.End);
+        shiftType.DurationMinutes = dto.DurationMin;
+        shiftType.IsNightShift = dto.Night;
+        await dataContext.SaveChangesAsync(cancellationToken);
+        return await GetShiftTypeByIdAsync(id, cancellationToken);
+    }
 
-        return new DepartmentDto
+    public async Task<bool> DeleteShiftTypeAsync(Guid id, CancellationToken cancellationToken)
+    {
+        var shiftType = await dataContext.ShiftTypes.FirstOrDefaultAsync(item => item.Id == id, cancellationToken);
+        if (shiftType is null) return false;
+        if (await dataContext.Assignments.AnyAsync(item => item.ShiftTypeId == id, cancellationToken) ||
+            await dataContext.Demands.AnyAsync(item => item.ShiftTypeId == id, cancellationToken) ||
+            await dataContext.DemandTemplates.AnyAsync(item => item.ShiftTypeId == id, cancellationToken) ||
+            await dataContext.Requests.AnyAsync(item => item.ShiftTypeId == id, cancellationToken))
+        {
+            throw new ResourceConflictException("Shift type is still referenced.");
+        }
+
+        dataContext.ShiftTypes.Remove(shiftType);
+        await dataContext.SaveChangesAsync(cancellationToken);
+        return true;
+    }
+
+    private async Task ValidateDepartmentAsync(CreateDepartmentDto dto, Guid? id, CancellationToken cancellationToken)
+    {
+        if (dto.ParentId == Guid.Empty || (id.HasValue && dto.ParentId == id.Value))
+        {
+            throw new ArgumentException("The parent org unit is invalid.");
+        }
+
+        if (dto.ParentId is Guid parentId &&
+            !await dataContext.Department.AnyAsync(item => item.Id == parentId, cancellationToken))
+        {
+            throw new ArgumentException("The parent org unit does not exist.");
+        }
+    }
+
+    private async Task ValidateShiftTypeAsync(CreateShiftTypeDto dto, CancellationToken cancellationToken)
+    {
+        if (dto.OrgUnitId == Guid.Empty ||
+            !await dataContext.Department.AnyAsync(item => item.Id == dto.OrgUnitId, cancellationToken))
+        {
+            throw new ArgumentException("The org unit does not exist.");
+        }
+
+        _ = ParseTime(dto.Start);
+        _ = ParseTime(dto.End);
+        if (dto.DurationMin is < 1 or > 1440)
+        {
+            throw new ArgumentException("Duration must be between 1 and 1440 minutes.");
+        }
+    }
+
+    private async Task EnsureSkillCodeAvailableAsync(string code, Guid? id, CancellationToken cancellationToken)
+    {
+        var normalizedCode = code.Trim();
+        if (await dataContext.Competencies.AnyAsync(
+                item => item.Code.ToLower() == normalizedCode.ToLower() && item.Id != id,
+                cancellationToken))
+        {
+            throw new ResourceConflictException("A competency with this code already exists.");
+        }
+    }
+
+    private static DepartmentDto ToDepartmentDto(Department department) =>
+        new()
         {
             Id = department.Id,
             Name = department.Name,
-            ParentId = department.ParentId
-        };
-    }
-
-    // --- Skills ---
-    public async Task<IEnumerable<SkillDto>> GetSkillsAsync()
-    {
-        return await _dataContext.Competencies
-            .Select(s => new SkillDto
-            {
-                Id = s.Id,
-                Code = s.Code,
-                Name = s.Name
-            }).ToListAsync();
-    }
-
-    public async Task<SkillDto?> GetSkillByIdAsync(int id)
-    {
-        var skill = await _dataContext.Competencies.FindAsync(id);
-        if (skill == null) return null;
-
-        return new SkillDto
-        {
-            Id = skill.Id,
-            Code = skill.Code,
-            Name = skill.Name
-        };
-    }
-
-    public async Task<SkillDto> CreateSkillAsync(CreateSkillDto dto)
-    {
-        var skill = new Competency
-        {
-            Code = dto.Code,
-            Name = dto.Name
+            ParentId = department.ParentId,
+            ParentName = department.ParentUnit?.Name
         };
 
-        _dataContext.Competencies.Add(skill);
-        await _dataContext.SaveChangesAsync();
+    private static SkillDto ToSkillDto(Competency competency) =>
+        new() { Id = competency.Id, Code = competency.Code, Name = competency.Name };
 
-        return new SkillDto
-        {
-            Id = skill.Id,
-            Code = skill.Code,
-            Name = skill.Name
-        };
-    }
-
-    // --- ShiftTypes ---
-    public async Task<IEnumerable<ShiftTypeDto>> GetShiftTypesAsync(int? departmentId)
-    {
-        var query = _dataContext.ShiftTypes.AsQueryable();
-
-        if (departmentId.HasValue)
-        {
-            query = query.Where(st => st.DepartmentId == departmentId.Value);
-        }
-
-        return await query.Select(st => new ShiftTypeDto
-        {
-            Id = st.Id,
-            DepartmentId = st.DepartmentId,
-            Code = st.Code,
-            StartTime = st.StartTime.ToString(@"hh\:mm"),
-            EndTime = st.EndTime.ToString(@"hh\:mm"),
-            DurationMinutes = st.DurationMinutes,
-            IsNight = st.IsNightShift
-        }).ToListAsync();
-    }
-
-    public async Task<ShiftTypeDto?> GetShiftTypeByIdAsync(int id)
-    {
-        var st = await _dataContext.ShiftTypes.FindAsync(id);
-        if (st == null) return null;
-
-        return new ShiftTypeDto
-        {
-            Id = st.Id,
-            DepartmentId = st.DepartmentId,
-            Code = st.Code,
-            StartTime = st.StartTime.ToString(@"hh\:mm"),
-            EndTime = st.EndTime.ToString(@"hh\:mm"),
-            DurationMinutes = st.DurationMinutes,
-            IsNight = st.IsNightShift
-        };
-    }
-
-    public async Task<ShiftTypeDto> CreateShiftTypeAsync(CreateShiftTypeDto dto)
-    {
-        var shiftType = new ShiftType
-        {
-            DepartmentId = dto.DepartmentId,
-            Code = dto.Code,
-            StartTime = TimeSpan.Parse(dto.StartTime),
-            EndTime = TimeSpan.Parse(dto.EndTime),
-            DurationMinutes = dto.DurationMinutes,
-            IsNightShift = dto.IsNight
-        };
-
-        _dataContext.ShiftTypes.Add(shiftType);
-        await _dataContext.SaveChangesAsync();
-
-        return new ShiftTypeDto
+    private static ShiftTypeDto ToShiftTypeDto(ShiftType shiftType) =>
+        new()
         {
             Id = shiftType.Id,
-            DepartmentId = shiftType.DepartmentId,
+            OrgUnitId = shiftType.DepartmentId,
+            OrgUnitName = shiftType.Department.Name,
             Code = shiftType.Code,
-            StartTime = shiftType.StartTime.ToString(@"hh\:mm"),
-            EndTime = shiftType.EndTime.ToString(@"hh\:mm"),
-            DurationMinutes = shiftType.DurationMinutes,
-            IsNight = shiftType.IsNightShift
+            Start = shiftType.StartTime.ToString(@"hh\:mm"),
+            End = shiftType.EndTime.ToString(@"hh\:mm"),
+            DurationMin = shiftType.DurationMinutes,
+            Night = shiftType.IsNightShift
         };
-    }
 
+    private static TimeSpan ParseTime(string value)
+    {
+        if (!TimeSpan.TryParseExact(value, @"hh\:mm", CultureInfo.InvariantCulture, out var time))
+        {
+            throw new ArgumentException("Time values must use HH:mm format.");
+        }
+
+        return time;
+    }
 }

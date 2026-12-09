@@ -4,40 +4,58 @@ namespace Beosztasmester.Models.DTOs;
 
     public class EmployeeDto
     {
-        public int Id { get; set; }
-        public int DepartmentId { get; set; }
+        public Guid Id { get; set; }
+        public Guid OrgUnitId { get; set; }
+        public string OrgUnitName { get; set; } = string.Empty;
         public string Name { get; set; } = string.Empty;
-        public string Status { get; set; } = "Active"; // Active, Inactive, etc.
+        public string Status { get; set; } = "ACTIVE";
         public int ContractHoursPerWeek { get; set; }
-        public DateTime EntryDate { get; set; }
-        public DateTime? ExitDate { get; set; }
-        public List<int> SkillIds { get; set; } = new();
+        public DateOnly StartDate { get; set; }
+        public DateOnly? EndDate { get; set; }
+        public List<Guid> CompetencyIds { get; set; } = new();
+        public List<string> CompetencyNames { get; set; } = new();
     }
 
     public class CreateEmployeeDto
     {
         [Required]
-        public int DepartmentId { get; set; }
+        public Guid OrgUnitId { get; set; }
 
         [Required]
-        [StringLength(100)]
+        [StringLength(200)]
         public string Name { get; set; } = string.Empty;
+
+        [Required, RegularExpression("^(ACTIVE|INACTIVE)$")]
+        public string Status { get; set; } = "ACTIVE";
 
         [Range(1, 168)]
         public int ContractHoursPerWeek { get; set; } = 40;
 
-        public DateTime EntryDate { get; set; } = DateTime.UtcNow;
+        [Required]
+        public DateOnly StartDate { get; set; }
+        public DateOnly? EndDate { get; set; }
 
-        public List<int> SkillIds { get; set; } = new();
+        public List<Guid> CompetencyIds { get; set; } = new();
     }
 
     public class UpdateEmployeeDto
     {
+        [Required, StringLength(200)]
         public string Name { get; set; } = string.Empty;
-        public string Status { get; set; } = "Active";
+
+        [Required, RegularExpression("^(ACTIVE|INACTIVE)$")]
+        public string Status { get; set; } = "ACTIVE";
+
+        [Required]
+        public Guid OrgUnitId { get; set; }
+
+        [Range(1, 168)]
         public int ContractHoursPerWeek { get; set; }
-        public DateTime? ExitDate { get; set; }
-        public List<int> SkillIds { get; set; } = new();
+
+        [Required]
+        public DateOnly StartDate { get; set; }
+        public DateOnly? EndDate { get; set; }
+        public List<Guid> CompetencyIds { get; set; } = new();
     }
 
 //import

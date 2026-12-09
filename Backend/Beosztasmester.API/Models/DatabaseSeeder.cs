@@ -12,19 +12,18 @@ public static class DatabaseSeeder
             return;
         }
 
-        var departments = Enumerable.Range(1, 5)
-            .Select(index => new Department { Name = $"Department {index}" })
-            .ToArray();
-        context.Department.AddRange(departments);
-        await context.SaveChangesAsync(cancellationToken);
-
-        departments[1].ParentId = departments[0].Id;
-        departments[2].ParentId = departments[0].Id;
+        var department = new Department
+        {
+            Id = Guid.Parse("d0000000-0000-4000-8000-000000000001"),
+            Name = "Internal Medicine"
+        };
+        context.Department.Add(department);
         await context.SaveChangesAsync(cancellationToken);
 
         var competencies = new[]
         {
-            new Competency { Code = "CASHIER", Name = "Cashier" },
+            new Competency { Id = Guid.Parse("c0000000-0000-4000-8000-000000000001"), Code = "RN", Name = "Registered Nurse" },
+            new Competency { Id = Guid.Parse("c0000000-0000-4000-8000-000000000002"), Code = "SENIOR", Name = "Senior" },
             new Competency { Code = "STOCK", Name = "Stock handling" },
             new Competency { Code = "SUPERVISOR", Name = "Supervisor" },
             new Competency { Code = "FIRSTAID", Name = "First aid" },
@@ -33,11 +32,19 @@ public static class DatabaseSeeder
         context.Competencies.AddRange(competencies);
         await context.SaveChangesAsync(cancellationToken);
 
+        var employeeNames = new[]
+        {
+            "Kovács Anna", "Nagy Péter", "Szabó Eszter",
+            "Tóth Gábor", "Varga Zsófia", "Horváth Bence"
+        };
         var employees = Enumerable.Range(1, 10)
             .Select(index => new Employee
             {
-                DepartmentId = departments[(index - 1) % departments.Length].Id,
-                Name = $"Employee {index:00}",
+                Id = index <= employeeNames.Length
+                    ? Guid.Parse($"a0000000-0000-4000-8000-{index:000000000000}")
+                    : Guid.Empty,
+                DepartmentId = department.Id,
+                Name = index <= employeeNames.Length ? employeeNames[index - 1] : $"Employee {index:00}",
                 Status = "Active",
                 ContractHoursPerWeek = index % 2 == 0 ? 40 : 32,
                 EntryDate = DateTime.UtcNow.Date.AddDays(-index * 30)
@@ -48,11 +55,11 @@ public static class DatabaseSeeder
 
         var shiftTypes = new[]
         {
-            new ShiftType { DepartmentId = departments[0].Id, Code = "M", StartTime = TimeSpan.FromHours(6), EndTime = TimeSpan.FromHours(14), DurationMinutes = 480 },
-            new ShiftType { DepartmentId = departments[0].Id, Code = "A", StartTime = TimeSpan.FromHours(14), EndTime = TimeSpan.FromHours(22), DurationMinutes = 480 },
-            new ShiftType { DepartmentId = departments[1].Id, Code = "N", StartTime = TimeSpan.FromHours(22), EndTime = TimeSpan.FromHours(6), DurationMinutes = 480, IsNightShift = true },
-            new ShiftType { DepartmentId = departments[2].Id, Code = "D", StartTime = TimeSpan.FromHours(8), EndTime = TimeSpan.FromHours(16), DurationMinutes = 480 },
-            new ShiftType { DepartmentId = departments[3].Id, Code = "P", StartTime = TimeSpan.FromHours(10), EndTime = TimeSpan.FromHours(18), DurationMinutes = 480 }
+            new ShiftType { DepartmentId = department.Id, Code = "M", StartTime = TimeSpan.FromHours(6), EndTime = TimeSpan.FromHours(14), DurationMinutes = 480 },
+            new ShiftType { DepartmentId = department.Id, Code = "A", StartTime = TimeSpan.FromHours(14), EndTime = TimeSpan.FromHours(22), DurationMinutes = 480 },
+            new ShiftType { DepartmentId = department.Id, Code = "N", StartTime = TimeSpan.FromHours(22), EndTime = TimeSpan.FromHours(6), DurationMinutes = 480, IsNightShift = true },
+            new ShiftType { DepartmentId = department.Id, Code = "D", StartTime = TimeSpan.FromHours(8), EndTime = TimeSpan.FromHours(16), DurationMinutes = 480 },
+            new ShiftType { DepartmentId = department.Id, Code = "P", StartTime = TimeSpan.FromHours(10), EndTime = TimeSpan.FromHours(18), DurationMinutes = 480 }
         };
         context.ShiftTypes.AddRange(shiftTypes);
         await context.SaveChangesAsync(cancellationToken);
@@ -71,7 +78,7 @@ public static class DatabaseSeeder
         var horizons = Enumerable.Range(0, 5)
             .Select(index => new Horizon
             {
-                DepartmentId = departments[index].Id,
+                DepartmentId = department.Id,
                 StartDate = baseDate.AddDays(index * 7),
                 EndDate = baseDate.AddDays(index * 7 + 27),
                 Status = index == 0 ? "DRAFT" : "ACTIVE"
@@ -96,7 +103,7 @@ public static class DatabaseSeeder
         var demands = Enumerable.Range(0, 5)
             .Select(index => new Demand
             {
-                DepartmentId = departments[index].Id,
+                DepartmentId = department.Id,
                 Date = baseDate.AddDays(index),
                 ShiftTypeId = shiftTypes[index].Id,
                 CompetencyId = competencies[index].Id,
@@ -109,7 +116,7 @@ public static class DatabaseSeeder
         var demandTemplates = Enumerable.Range(0, 5)
             .Select(index => new DemandTemplate
             {
-                DepartmentId = departments[index].Id,
+                DepartmentId = department.Id,
                 DayOfWeek = (DayOfWeek)(index + 1),
                 ShiftTypeId = shiftTypes[index].Id,
                 CompetencyId = competencies[index].Id,
@@ -147,7 +154,7 @@ public static class DatabaseSeeder
         var rules = Enumerable.Range(0, 5)
             .Select(index => new Rule
             {
-                DepartmentId = departments[index].Id,
+                DepartmentId = department.Id,
                 TypeCode = $"MAX_CONSECUTIVE_NIGHTS_{index + 1}",
                 Scope = "Department",
                 IsHard = index < 3,
@@ -177,7 +184,7 @@ public static class DatabaseSeeder
                 Entity = nameof(Employee),
                 EntityId = employees[index - 1].Id,
                 Operation = "Seed",
-                UserId = index,
+                UserId = Guid.NewGuid(),
                 ChangesJson = """{"source":"dummy seed data"}"""
             })
             .ToArray();
