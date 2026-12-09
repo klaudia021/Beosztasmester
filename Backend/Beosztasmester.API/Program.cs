@@ -1,4 +1,5 @@
 using Beosztasmester.Exceptions;
+using Beosztasmester.Middleware;
 using Beosztasmester.Models;
 using Beosztasmester.Services;
 using Microsoft.EntityFrameworkCore;
@@ -25,6 +26,8 @@ public class Program
 
         builder.Services.AddScoped<IDemandsService, DemandsService>();
         builder.Services.AddScoped<IRostersService, RostersService>();
+        builder.Services.AddSingleton<TrafficLogWriter>();
+        builder.Services.AddTransient<SolverTrafficLoggingHandler>();
 
         builder.Services.AddDbContext<DataContext>(options =>
             options.UseNpgsql(builder.Configuration.GetConnectionString("DefaultConnection")));
@@ -33,7 +36,7 @@ public class Program
         {
             var solverUrl = builder.Configuration["SolverService:BaseUrl"] ?? "http://solver:8000";
             client.BaseAddress = new Uri(solverUrl);
-        });
+        }).AddHttpMessageHandler<SolverTrafficLoggingHandler>();
 
         builder.Services.AddOpenApi();
         builder.Services.AddEndpointsApiExplorer();
@@ -43,6 +46,7 @@ public class Program
 
         var app = builder.Build();
 
+        app.UseMiddleware<TrafficLoggingMiddleware>();
         app.UseExceptionHandler(_ => { });
 
         if (app.Environment.IsDevelopment())

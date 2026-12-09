@@ -22,6 +22,7 @@ public class RosterDiffDto
 public class RosterItemDto
 {
     public Guid EmployeeId { get; set; }
+    public string? EmployeeName { get; set; }
     public DateOnly Date { get; set; }
     public string ShiftType { get; set; } = string.Empty;
 }

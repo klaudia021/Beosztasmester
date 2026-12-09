@@ -2,7 +2,6 @@ from collections.abc import Callable
 from concurrent.futures import ThreadPoolExecutor
 from copy import deepcopy
 from threading import RLock
-from uuid import uuid4
 
 from app.solver.run import SolverRun
 from app.solver.snapshot import SolverRunSnapshot
@@ -59,7 +58,7 @@ class SolverRunner:
                         f"Active run already exists: {run_id}"
                     )
 
-            run_id = str(uuid4())
+            run_id = instance_id
 
             if run_id in self._runs:
                 raise RuntimeError(f"Duplicate run ID: {run_id}")

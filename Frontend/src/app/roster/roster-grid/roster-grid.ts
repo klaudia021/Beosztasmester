@@ -21,7 +21,6 @@ export class RosterGrid {
   theme = themeQuartz;
 
   @Input({ required: true }) roster!: Signal<Assignment[] | null>;
-  @Input({ required: true }) employeeNames!: Signal<Record<string, string>>;
 
   columnDefs = computed<ColDef<RosterRow>[]>(() => {
     const data = this.roster();
@@ -48,13 +47,12 @@ export class RosterGrid {
     const data = this.roster();
     if (!data) return [];
 
-    const employeeNames = this.employeeNames();
     const rowsByEmployee = new Map<string, RosterRow>();
 
     for (const assignment of data) {
       let row = rowsByEmployee.get(assignment.employeeId);
       if (!row) {
-        row = { employeeName: employeeNames[assignment.employeeId] ?? 'Unknown employee' };
+        row = { employeeName: assignment.employeeName?.trim() || 'Unknown employee' };
         rowsByEmployee.set(assignment.employeeId, row);
       }
       row[assignment.date] = assignment.shiftType;

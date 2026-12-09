@@ -6,15 +6,11 @@
     <app-horizon-list />
 </section>
 
-@if (employeeNamesError()) {
-<p class="alert alert-error">{{ employeeNamesError() }}</p>
-}
 @if (hasUnresolvedEmployeeNames()) {
-<p class="alert alert-error">Some roster employees could not be matched to names.</p>
+<p class="alert alert-error">Some roster employee IDs could not be matched to database names.</p>
 }
 
 <section class="card">
     <app-roster-grid
-        [roster]="rosterService.roster"
-        [employeeNames]="employeeNames" />
+        [roster]="rosterService.roster" />
 </section>

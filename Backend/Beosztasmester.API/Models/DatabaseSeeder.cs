@@ -10,6 +10,7 @@ public static class DatabaseSeeder
         if (await context.Department.IgnoreQueryFilters().AnyAsync(cancellationToken))
         {
             await UpdateExistingSeedDataAsync(context, cancellationToken);
+            await SeedPlanningDemoDataAsync(context, cancellationToken);
             return;
         }
 
@@ -68,14 +69,7 @@ public static class DatabaseSeeder
         context.Employees.AddRange(employees);
         await context.SaveChangesAsync(cancellationToken);
 
-        var shiftTypes = new List<ShiftType>
-        {
-            new ShiftType { DepartmentId = internalMedicine.Id, Code = "M", StartTime = TimeSpan.FromHours(6), EndTime = TimeSpan.FromHours(14), DurationMinutes = 480 },
-            new ShiftType { DepartmentId = internalMedicine.Id, Code = "A", StartTime = TimeSpan.FromHours(14), EndTime = TimeSpan.FromHours(22), DurationMinutes = 480 },
-            new ShiftType { DepartmentId = internalMedicine.Id, Code = "N", StartTime = TimeSpan.FromHours(22), EndTime = TimeSpan.FromHours(6), DurationMinutes = 480, IsNightShift = true },
-            new ShiftType { DepartmentId = internalMedicine.Id, Code = "D", StartTime = TimeSpan.FromHours(8), EndTime = TimeSpan.FromHours(16), DurationMinutes = 480 },
-            new ShiftType { DepartmentId = internalMedicine.Id, Code = "P", StartTime = TimeSpan.FromHours(10), EndTime = TimeSpan.FromHours(18), DurationMinutes = 480 }
-        };
+        var shiftTypes = new List<ShiftType>(CreateStandardShiftTypes(internalMedicine.Id));
         foreach (var unit in otherDepartments)
         {
             shiftTypes.AddRange(CreateStandardShiftTypes(unit.Id));
@@ -96,7 +90,7 @@ public static class DatabaseSeeder
             .ToArray();
         context.EmployeeCompetencies.AddRange(employeeCompetencies);
 
-        var baseDate = DateTime.UtcNow.Date;
+        var baseDate = GetNextMonday(DateTime.UtcNow.Date);
         var horizons = Enumerable.Range(0, 5)
             .Select(index => new Horizon
             {
@@ -121,32 +115,6 @@ public static class DatabaseSeeder
             })
             .ToArray();
         context.RosterVersions.AddRange(rosterVersions);
-
-        var demands = Enumerable.Range(0, 5)
-            .Select(index => new Demand
-            {
-                DepartmentId = internalMedicine.Id,
-                Date = baseDate.AddDays(index),
-                ShiftTypeId = internalMedicineShiftTypes[index % internalMedicineShiftTypes.Length].Id,
-                CompetencyId = competencies[index].Id,
-                MinHeadcount = 1,
-                MaxHeadcount = 3
-            })
-            .ToArray();
-        context.Demands.AddRange(demands);
-
-        var demandTemplates = Enumerable.Range(0, 5)
-            .Select(index => new DemandTemplate
-            {
-                DepartmentId = internalMedicine.Id,
-                DayOfWeek = (DayOfWeek)(index + 1),
-                ShiftTypeId = internalMedicineShiftTypes[index % internalMedicineShiftTypes.Length].Id,
-                CompetencyId = competencies[index].Id,
-                MinHeadcount = 1,
-                MaxHeadcount = 2
-            })
-            .ToArray();
-        context.DemandTemplates.AddRange(demandTemplates);
 
         var requests = Enumerable.Range(0, 5)
             .Select(index => new Request
@@ -216,13 +184,17 @@ public static class DatabaseSeeder
         context.AuditEntries.AddRange(auditEntries);
 
         await context.SaveChangesAsync(cancellationToken);
+        await SeedPlanningDemoDataAsync(context, cancellationToken);
     }
 
     private static async Task UpdateExistingSeedDataAsync(
         DataContext context,
         CancellationToken cancellationToken)
     {
-        var departments = await context.Department.IgnoreQueryFilters().ToListAsync(cancellationToken);
+        var departments = await context.Department
+            .IgnoreQueryFilters()
+            .Where(department => department.DeletedAtUtc == null)
+            .ToListAsync(cancellationToken);
         var departmentsByName = new Dictionary<string, Department>(StringComparer.OrdinalIgnoreCase);
         foreach (var department in departments)
         {
@@ -231,6 +203,7 @@ public static class DatabaseSeeder
 
         var departmentNames = new[]
         {
+            "Internal Medicine",
             "Emergency Department",
             "Surgical Department",
             "Intensive Care Unit",
@@ -251,6 +224,12 @@ public static class DatabaseSeeder
 
         var legacyEmployeeNames = new[]
         {
+            (LegacyName: "Employee 01", Name: "Kovács Anna", DepartmentName: "Internal Medicine"),
+            (LegacyName: "Employee 02", Name: "Nagy Péter", DepartmentName: "Internal Medicine"),
+            (LegacyName: "Employee 03", Name: "Szabó Eszter", DepartmentName: "Internal Medicine"),
+            (LegacyName: "Employee 04", Name: "Tóth Gábor", DepartmentName: "Internal Medicine"),
+            (LegacyName: "Employee 05", Name: "Varga Zsófia", DepartmentName: "Internal Medicine"),
+            (LegacyName: "Employee 06", Name: "Horváth Bence", DepartmentName: "Internal Medicine"),
             (LegacyName: "Employee 07", Name: "Balogh László", DepartmentName: "Emergency Department"),
             (LegacyName: "Employee 08", Name: "Farkas Judit", DepartmentName: "Surgical Department"),
             (LegacyName: "Employee 09", Name: "Kiss Máté", DepartmentName: "Intensive Care Unit"),
@@ -258,7 +237,9 @@ public static class DatabaseSeeder
         };
         var legacyNames = legacyEmployeeNames.Select(item => item.LegacyName).ToArray();
         var employees = await context.Employees.IgnoreQueryFilters().ToListAsync(cancellationToken);
-        foreach (var employee in employees.Where(employee => legacyNames.Contains(employee.Name)))
+        foreach (var employee in employees.Where(employee =>
+                     employee.DeletedAtUtc is null &&
+                     legacyNames.Contains(employee.Name)))
         {
             var seed = legacyEmployeeNames.Single(item => item.LegacyName == employee.Name);
             employee.Name = seed.Name;
@@ -270,6 +251,7 @@ public static class DatabaseSeeder
 
         var departmentIdsWithShiftTypes = await context.ShiftTypes
             .IgnoreQueryFilters()
+            .Where(shiftType => shiftType.DeletedAtUtc == null)
             .Select(shiftType => shiftType.DepartmentId)
             .Distinct()
             .ToListAsync(cancellationToken);
@@ -286,12 +268,30 @@ public static class DatabaseSeeder
             .Where(version => version.CreatedBy == "Seeder")
             .Select(version => version.HorizonId);
         var staleSeedRuns = await context.SolverRuns
-            .Where(run => run.Status.ToUpper() == "QUEUED" &&
+            .Where(run => (run.Status.ToUpper() == "QUEUED" || run.Status.ToUpper() == "RUNNING") &&
                 seededHorizonIds.Contains(run.HorizonId))
             .ToListAsync(cancellationToken);
         foreach (var run in staleSeedRuns)
         {
             run.Status = "DONE";
+        }
+
+        var obsoleteHorizonIds = await context.RosterVersions
+            .IgnoreQueryFilters()
+            .Where(version => version.CreatedBy == "Seeder")
+            .Select(version => version.HorizonId)
+            .Distinct()
+            .ToListAsync(cancellationToken);
+        var obsoleteSeedHorizons = await context.Horizons
+            .IgnoreQueryFilters()
+            .Where(horizon =>
+                horizon.DeletedAtUtc == null &&
+                obsoleteHorizonIds.Contains(horizon.Id) &&
+                horizon.Department.Name.StartsWith("Department "))
+            .ToListAsync(cancellationToken);
+        foreach (var horizon in obsoleteSeedHorizons)
+        {
+            horizon.DeletedAtUtc = DateTime.UtcNow;
         }
 
         await context.SaveChangesAsync(cancellationToken);
@@ -352,8 +352,8 @@ public static class DatabaseSeeder
         {
             DepartmentId = departmentId,
             Code = "D",
-            StartTime = TimeSpan.FromHours(8),
-            EndTime = TimeSpan.FromHours(16),
+            StartTime = TimeSpan.FromHours(6),
+            EndTime = TimeSpan.FromHours(14),
             DurationMinutes = 480
         },
         new ShiftType
@@ -374,6 +374,283 @@ public static class DatabaseSeeder
             IsNightShift = true
         }
     ];
+
+    private static async Task SeedPlanningDemoDataAsync(
+        DataContext context,
+        CancellationToken cancellationToken)
+    {
+        var internalMedicine = await context.Department
+            .IgnoreQueryFilters()
+            .FirstOrDefaultAsync(
+                department => department.Name == "Internal Medicine" && department.DeletedAtUtc == null,
+                cancellationToken);
+        if (internalMedicine is null)
+        {
+            internalMedicine = new Department { Name = "Internal Medicine" };
+            context.Department.Add(internalMedicine);
+            await context.SaveChangesAsync(cancellationToken);
+        }
+
+        await EnsureDemoEmployeesAsync(context, internalMedicine.Id, cancellationToken);
+        await RepairSeedShiftTypesAsync(context, internalMedicine.Id, cancellationToken);
+
+        var shiftTypes = await context.ShiftTypes
+            .Where(shiftType => shiftType.DepartmentId == internalMedicine.Id)
+            .OrderBy(shiftType => shiftType.StartTime)
+            .ToListAsync(cancellationToken);
+        var standardShifts = new[]
+        {
+            GetStandardShift(shiftTypes, "D", TimeSpan.FromHours(6), TimeSpan.FromHours(14)),
+            GetStandardShift(shiftTypes, "A", TimeSpan.FromHours(14), TimeSpan.FromHours(22)),
+            GetStandardShift(shiftTypes, "N", TimeSpan.FromHours(22), TimeSpan.FromHours(6))
+        };
+
+        var firstStartDate = GetNextMonday(DateTime.UtcNow.Date);
+        var allHorizons = await context.Horizons
+            .IgnoreQueryFilters()
+            .Where(horizon => horizon.DepartmentId == internalMedicine.Id)
+            .ToListAsync(cancellationToken);
+        var activeHorizons = new List<Horizon>();
+        for (var index = 0; index < 5; index++)
+        {
+            var startDate = firstStartDate.AddDays(index * 7);
+            var endDate = startDate.AddDays(27);
+            var horizon = allHorizons.FirstOrDefault(item =>
+                item.StartDate.Date == startDate.Date && item.EndDate.Date == endDate.Date);
+            if (horizon is null)
+            {
+                horizon = new Horizon
+                {
+                    DepartmentId = internalMedicine.Id,
+                    StartDate = startDate,
+                    EndDate = endDate,
+                    Status = "DRAFT"
+                };
+                context.Horizons.Add(horizon);
+                allHorizons.Add(horizon);
+            }
+
+            if (horizon.DeletedAtUtc is null)
+            {
+                activeHorizons.Add(horizon);
+            }
+        }
+
+        await context.SaveChangesAsync(cancellationToken);
+        await EnsureDemoDemandAsync(context, internalMedicine.Id, activeHorizons, standardShifts, cancellationToken);
+    }
+
+    private static async Task EnsureDemoEmployeesAsync(
+        DataContext context,
+        Guid departmentId,
+        CancellationToken cancellationToken)
+    {
+        var employeeSeeds = new[]
+        {
+            (Name: "Kovács Anna", LegacyName: "Employee 01", Hours: 40, Months: 1),
+            (Name: "Nagy Péter", LegacyName: "Employee 02", Hours: 32, Months: 2),
+            (Name: "Szabó Eszter", LegacyName: "Employee 03", Hours: 40, Months: 3),
+            (Name: "Tóth Gábor", LegacyName: "Employee 04", Hours: 32, Months: 4),
+            (Name: "Varga Zsófia", LegacyName: "Employee 05", Hours: 40, Months: 5),
+            (Name: "Horváth Bence", LegacyName: "Employee 06", Hours: 32, Months: 6)
+        };
+        var employees = await context.Employees
+            .IgnoreQueryFilters()
+            .ToListAsync(cancellationToken);
+
+        foreach (var seed in employeeSeeds)
+        {
+            if (employees.Any(employee =>
+                    employee.DeletedAtUtc is null &&
+                    employee.DepartmentId == departmentId &&
+                    employee.Name == seed.Name))
+            {
+                continue;
+            }
+
+            var legacyEmployee = employees.FirstOrDefault(employee =>
+                employee.DeletedAtUtc is null &&
+                employee.Name == seed.LegacyName);
+            if (legacyEmployee is not null)
+            {
+                legacyEmployee.Name = seed.Name;
+                legacyEmployee.DepartmentId = departmentId;
+                continue;
+            }
+
+            if (employees.Any(employee => employee.Name == seed.Name))
+            {
+                continue;
+            }
+
+            var employee = CreateSeedEmployee(seed.Name, departmentId, seed.Hours, seed.Months);
+            context.Employees.Add(employee);
+            employees.Add(employee);
+        }
+
+        await context.SaveChangesAsync(cancellationToken);
+    }
+
+    private static async Task RepairSeedShiftTypesAsync(
+        DataContext context,
+        Guid internalMedicineId,
+        CancellationToken cancellationToken)
+    {
+        var shiftTypes = await context.ShiftTypes
+            .IgnoreQueryFilters()
+            .Where(shiftType => shiftType.DeletedAtUtc == null)
+            .ToListAsync(cancellationToken);
+
+        foreach (var shiftType in shiftTypes)
+        {
+            if (shiftType.Code == "D" &&
+                shiftType.StartTime == TimeSpan.FromHours(8) &&
+                shiftType.EndTime == TimeSpan.FromHours(16) &&
+                shiftType.DurationMinutes == 480)
+            {
+                shiftType.StartTime = TimeSpan.FromHours(6);
+                shiftType.EndTime = TimeSpan.FromHours(14);
+            }
+
+            if (shiftType.DepartmentId == internalMedicineId &&
+                shiftType.DurationMinutes == 480 &&
+                ((shiftType.Code == "M" &&
+                  shiftType.StartTime == TimeSpan.FromHours(6) &&
+                  shiftType.EndTime == TimeSpan.FromHours(14)) ||
+                 (shiftType.Code == "P" &&
+                  shiftType.StartTime == TimeSpan.FromHours(10) &&
+                  shiftType.EndTime == TimeSpan.FromHours(18))))
+            {
+                shiftType.DeletedAtUtc = DateTime.UtcNow;
+            }
+        }
+
+        var standardShiftDefinitions = new[]
+        {
+            (Code: "D", Start: TimeSpan.FromHours(6), End: TimeSpan.FromHours(14), Night: false),
+            (Code: "A", Start: TimeSpan.FromHours(14), End: TimeSpan.FromHours(22), Night: false),
+            (Code: "N", Start: TimeSpan.FromHours(22), End: TimeSpan.FromHours(6), Night: true)
+        };
+        foreach (var definition in standardShiftDefinitions)
+        {
+            if (shiftTypes.Any(shiftType =>
+                    shiftType.DepartmentId == internalMedicineId &&
+                    shiftType.DeletedAtUtc is null &&
+                    shiftType.Code == definition.Code &&
+                    shiftType.StartTime == definition.Start &&
+                    shiftType.EndTime == definition.End &&
+                    shiftType.DurationMinutes == 480))
+            {
+                continue;
+            }
+
+            context.ShiftTypes.Add(new ShiftType
+            {
+                DepartmentId = internalMedicineId,
+                Code = definition.Code,
+                StartTime = definition.Start,
+                EndTime = definition.End,
+                DurationMinutes = 480,
+                IsNightShift = definition.Night
+            });
+        }
+
+        await context.SaveChangesAsync(cancellationToken);
+    }
+
+    private static ShiftType GetStandardShift(
+        IReadOnlyCollection<ShiftType> shiftTypes,
+        string code,
+        TimeSpan start,
+        TimeSpan end) =>
+        shiftTypes.First(shiftType =>
+            shiftType.Code == code &&
+            shiftType.StartTime == start &&
+            shiftType.EndTime == end &&
+            shiftType.DurationMinutes == 480);
+
+    private static async Task EnsureDemoDemandAsync(
+        DataContext context,
+        Guid departmentId,
+        IReadOnlyCollection<Horizon> horizons,
+        IReadOnlyCollection<ShiftType> shiftTypes,
+        CancellationToken cancellationToken)
+    {
+        var demands = await context.Demands
+            .IgnoreQueryFilters()
+            .Where(demand => demand.DepartmentId == departmentId)
+            .ToListAsync(cancellationToken);
+        var demandKeys = demands
+            .Select(demand => (Date: DateOnly.FromDateTime(demand.Date), demand.ShiftTypeId, demand.CompetencyId))
+            .ToHashSet();
+        var demandTemplates = await context.DemandTemplates
+            .IgnoreQueryFilters()
+            .Where(template => template.DepartmentId == departmentId)
+            .ToListAsync(cancellationToken);
+        var templateKeys = demandTemplates
+            .Select(template => (template.DayOfWeek, template.ShiftTypeId, template.CompetencyId))
+            .ToHashSet();
+
+        foreach (var shiftType in shiftTypes)
+        {
+            foreach (var dayOfWeek in Enum.GetValues<DayOfWeek>())
+            {
+                if (!templateKeys.Add((dayOfWeek, shiftType.Id, null)))
+                {
+                    continue;
+                }
+
+                var (minimum, maximum) = GetExpectedHeadcount(shiftType.Code, dayOfWeek);
+                context.DemandTemplates.Add(new DemandTemplate
+                {
+                    DepartmentId = departmentId,
+                    DayOfWeek = dayOfWeek,
+                    ShiftTypeId = shiftType.Id,
+                    MinHeadcount = minimum,
+                    MaxHeadcount = maximum
+                });
+            }
+        }
+
+        foreach (var horizon in horizons)
+        {
+            for (var date = horizon.StartDate.Date; date <= horizon.EndDate.Date; date = date.AddDays(1))
+            {
+                foreach (var shiftType in shiftTypes)
+                {
+                    if (!demandKeys.Add((DateOnly.FromDateTime(date), shiftType.Id, null)))
+                    {
+                        continue;
+                    }
+
+                    var (minimum, maximum) = GetExpectedHeadcount(
+                        shiftType.Code,
+                        date.DayOfWeek);
+                    context.Demands.Add(new Demand
+                    {
+                        DepartmentId = departmentId,
+                        Date = date,
+                        ShiftTypeId = shiftType.Id,
+                        MinHeadcount = minimum,
+                        MaxHeadcount = maximum
+                    });
+                }
+            }
+        }
+
+        await context.SaveChangesAsync(cancellationToken);
+    }
+
+    private static (int Minimum, int Maximum) GetExpectedHeadcount(string shiftCode, DayOfWeek dayOfWeek)
+    {
+        var minimum = shiftCode == "D" && dayOfWeek is not (DayOfWeek.Saturday or DayOfWeek.Sunday)
+            ? 2
+            : 1;
+        return (minimum, minimum + 1);
+    }
+
+    private static DateTime GetNextMonday(DateTime date) =>
+        date.AddDays(((int)DayOfWeek.Monday - (int)date.DayOfWeek + 7) % 7);
 
     private static Employee CreateSeedEmployee(
         string name,

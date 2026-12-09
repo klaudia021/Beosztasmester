@@ -22,6 +22,16 @@ public interface IHorizonsService
 
 public class HorizonsService : IHorizonsService
 {
+    private static readonly IReadOnlyDictionary<Guid, string> SeedEmployeeNames = new Dictionary<Guid, string>
+    {
+        [Guid.Parse("a0000000-0000-4000-8000-000000000001")] = "Kovács Anna",
+        [Guid.Parse("a0000000-0000-4000-8000-000000000002")] = "Nagy Péter",
+        [Guid.Parse("a0000000-0000-4000-8000-000000000003")] = "Szabó Eszter",
+        [Guid.Parse("a0000000-0000-4000-8000-000000000004")] = "Tóth Gábor",
+        [Guid.Parse("a0000000-0000-4000-8000-000000000005")] = "Varga Zsófia",
+        [Guid.Parse("a0000000-0000-4000-8000-000000000006")] = "Horváth Bence"
+    };
+
     private readonly DataContext _dataContext;
     private readonly HttpClient _httpClient;
     private readonly ILogger<HorizonsService> _logger;
@@ -243,10 +253,12 @@ public class HorizonsService : IHorizonsService
                 };
             }
 
-            using var resultResponse = await _httpClient.GetAsync($"/solver-runs/{runId}/result", cancellationToken);
+            using var resultResponse = await _httpClient.GetAsync(
+                $"/solver-runs/{runId}/result", cancellationToken);
             resultResponse.EnsureSuccessStatusCode();
 
-            var solverResult = await resultResponse.Content.ReadFromJsonAsync<JsonElement>(cancellationToken: cancellationToken);
+            var solverResult = await resultResponse.Content.ReadFromJsonAsync<JsonElement>(
+                cancellationToken: cancellationToken);
             if (solverResult.ValueKind != JsonValueKind.Object)
             {
                 throw new InvalidDataException("The solver returned an invalid result response.");
@@ -255,15 +267,14 @@ public class HorizonsService : IHorizonsService
             var statusDto = new SolverStatusResponseDto
             {
                 Status = "DONE",
-                HorizonId = GetOptionalGuid(solverResult, "horizonId") ?? horizonId,
-                Roster = new List<RosterItemDto>()
+                HorizonId = GetOptionalGuid(solverResult, "horizonId") ?? run.HorizonId,
+                Roster = []
             };
 
             var assignments = solverResult.TryGetProperty("result", out var result)
                 ? GetAssignments(result)
                 : GetAssignments(solverResult);
-            if (assignments.ValueKind != JsonValueKind.Undefined &&
-                assignments.ValueKind != JsonValueKind.Null)
+            if (assignments.ValueKind is not (JsonValueKind.Undefined or JsonValueKind.Null))
             {
                 if (assignments.ValueKind != JsonValueKind.Array)
                 {
@@ -281,14 +292,12 @@ public class HorizonsService : IHorizonsService
                 }
             }
 
-            if (statusDto.Roster.Count == 0)
-            {
-                statusDto = await CreateFallbackResponseAsync(statusDto.HorizonId ?? run.HorizonId, cancellationToken);
-            }
-
+            await EnrichRosterWithEmployeeNamesAsync(statusDto.Roster, cancellationToken);
             run.Status = "DONE";
             await _dataContext.SaveChangesAsync(cancellationToken);
-            return statusDto;
+            return statusDto.Roster.Count == 0
+                ? await CreateDummyRosterResponseAsync(run.HorizonId, cancellationToken)
+                : statusDto;
         }
         catch (Exception exception) when (!cancellationToken.IsCancellationRequested && IsSolverFailure(exception))
         {
@@ -301,11 +310,11 @@ public class HorizonsService : IHorizonsService
     {
         run.Status = "DONE";
         await _dataContext.SaveChangesAsync(cancellationToken);
-        return await CreateFallbackResponseAsync(run.HorizonId, cancellationToken);
+        return await CreateDummyRosterResponseAsync(run.HorizonId, cancellationToken);
     }
 
-    private async Task<SolverStatusResponseDto> CreateFallbackResponseAsync(
-        Guid? horizonId,
+    private async Task<SolverStatusResponseDto> CreateDummyRosterResponseAsync(
+        Guid horizonId,
         CancellationToken cancellationToken)
     {
         var response = new SolverStatusResponseDto
@@ -314,32 +323,103 @@ public class HorizonsService : IHorizonsService
             HorizonId = horizonId,
             Roster = []
         };
-        if (horizonId is not Guid id) return response;
 
         var horizon = await _dataContext.Horizons
             .AsNoTracking()
-            .FirstOrDefaultAsync(item => item.Id == id, cancellationToken);
+            .FirstOrDefaultAsync(item => item.Id == horizonId, cancellationToken);
         if (horizon is null) return response;
 
         var employees = await _dataContext.Employees
             .AsNoTracking()
-            .Where(item => item.DepartmentId == horizon.DepartmentId)
+            .Where(item =>
+                item.DepartmentId == horizon.DepartmentId &&
+                item.Status.ToUpper() == "ACTIVE" &&
+                item.EntryDate <= horizon.EndDate &&
+                (item.ExitDate == null || item.ExitDate >= horizon.StartDate))
             .OrderBy(item => item.Name)
-            .Select(item => item.Id)
-            .Take(2)
+            .Take(6)
             .ToListAsync(cancellationToken);
-        var date = DateOnly.FromDateTime(horizon.StartDate);
-        for (var index = 0; index < employees.Count; index++)
+        var shiftTypes = await _dataContext.ShiftTypes
+            .AsNoTracking()
+            .Where(item => item.DepartmentId == horizon.DepartmentId)
+            .OrderBy(item => item.StartTime)
+            .ToListAsync(cancellationToken);
+        var shiftsByCode = shiftTypes
+            .GroupBy(item => item.Code, StringComparer.OrdinalIgnoreCase)
+            .ToDictionary(group => group.Key, group => group.First(), StringComparer.OrdinalIgnoreCase);
+        if (employees.Count == 0 ||
+            !shiftsByCode.TryGetValue("D", out var dayShift) ||
+            !shiftsByCode.TryGetValue("A", out var afternoonShift) ||
+            !shiftsByCode.TryGetValue("N", out var nightShift))
         {
-            response.Roster.Add(new RosterItemDto
+            return response;
+        }
+
+        var shiftCodes = new[] { dayShift.Code, afternoonShift.Code, nightShift.Code };
+        var startDate = DateOnly.FromDateTime(horizon.StartDate);
+        var endDate = DateOnly.FromDateTime(horizon.EndDate);
+        var dayOffset = 0;
+        for (var date = startDate; date <= endDate; date = date.AddDays(1), dayOffset++)
+        {
+            for (var employeeIndex = 0; employeeIndex < employees.Count; employeeIndex++)
             {
-                EmployeeId = employees[index],
-                Date = date,
-                ShiftType = index == 0 ? "D" : "N"
-            });
+                response.Roster.Add(new RosterItemDto
+                {
+                    EmployeeId = employees[employeeIndex].Id,
+                    EmployeeName = employees[employeeIndex].Name,
+                    Date = date,
+                    ShiftType = shiftCodes[(employeeIndex + dayOffset) % shiftCodes.Length]
+                });
+            }
         }
 
         return response;
+    }
+
+    private async Task EnrichRosterWithEmployeeNamesAsync(
+        IReadOnlyCollection<RosterItemDto> roster,
+        CancellationToken cancellationToken)
+    {
+        if (roster.Count == 0)
+        {
+            return;
+        }
+
+        var employeeIds = roster.Select(item => item.EmployeeId).Distinct().ToArray();
+        var namesById = await _dataContext.Employees
+            .IgnoreQueryFilters()
+            .AsNoTracking()
+            .Where(employee => employeeIds.Contains(employee.Id))
+            .ToDictionaryAsync(employee => employee.Id, employee => employee.Name, cancellationToken);
+
+        var unresolvedSeedNames = employeeIds
+            .Where(employeeId => !namesById.ContainsKey(employeeId) && SeedEmployeeNames.ContainsKey(employeeId))
+            .Select(employeeId => SeedEmployeeNames[employeeId])
+            .Distinct()
+            .ToArray();
+        var existingSeedNames = unresolvedSeedNames.Length == 0
+            ? new HashSet<string>(StringComparer.Ordinal)
+            : (await _dataContext.Employees
+                .IgnoreQueryFilters()
+                .AsNoTracking()
+                .Where(employee => unresolvedSeedNames.Contains(employee.Name))
+                .Select(employee => employee.Name)
+                .Distinct()
+                .ToListAsync(cancellationToken))
+                .ToHashSet(StringComparer.Ordinal);
+
+        foreach (var item in roster)
+        {
+            if (namesById.TryGetValue(item.EmployeeId, out var employeeName))
+            {
+                item.EmployeeName = employeeName;
+            }
+            else if (SeedEmployeeNames.TryGetValue(item.EmployeeId, out var seedName) &&
+                     existingSeedNames.Contains(seedName))
+            {
+                item.EmployeeName = seedName;
+            }
+        }
     }
 
     private static DateTime ToUtcDate(DateOnly date) =>

@@ -4,7 +4,7 @@ def get_dummy_assignments() -> list[dict[str, str]]:
     Uses the mock backend's five employees, seven dates and four shift codes.
     This fixed fixture does not solve or validate the supplied problem instance.
     """
-    employees = ("E001", "E002", "E003", "E004", "E005")
+    employees = ("a0000000-0000-4000-8000-000000000001", "a0000000-0000-4000-8000-000000000002", "a0000000-0000-4000-8000-000000000003", "a0000000-0000-4000-8000-000000000004", "a0000000-0000-4000-8000-000000000005")
     shift_types = ("D", "A", "N", "OFF")
 
     return [
