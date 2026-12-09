@@ -38,6 +38,10 @@ public class RostersController : ControllerBase
         return Ok(version);
     }
 
+    [HttpDelete("{versionId:guid}")]
+    public async Task<IActionResult> DeleteRosterVersion(Guid versionId) =>
+        await _rostersService.DeleteRosterVersionAsync(versionId) ? NoContent() : NotFound();
+
     /// <summary>
     /// Új beosztásverzió létrehozása a horizont alatt
     /// </summary>

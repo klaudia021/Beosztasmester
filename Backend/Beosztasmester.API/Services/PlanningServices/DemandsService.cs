@@ -51,7 +51,7 @@ public class DemandsService : IDemandsService
 
     public async Task<DemandDto?> GetDemandByIdAsync(Guid id)
     {
-        var d = await _dataContext.Demands.FindAsync(id);
+        var d = await _dataContext.Demands.FirstOrDefaultAsync(item => item.Id == id);
         if (d == null) return null;
 
         return new DemandDto
@@ -158,10 +158,10 @@ public class DemandsService : IDemandsService
 
     public async Task<bool> DeleteDemandAsync(Guid id)
     {
-        var demand = await _dataContext.Demands.FindAsync(id);
+        var demand = await _dataContext.Demands.FirstOrDefaultAsync(item => item.Id == id);
         if (demand == null) return false;
 
-        _dataContext.Demands.Remove(demand);
+        demand.DeletedAtUtc = DateTime.UtcNow;
         await _dataContext.SaveChangesAsync();
         return true;
     }

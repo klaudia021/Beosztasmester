@@ -33,6 +33,8 @@ public sealed class MasterDataService(DataContext dataContext) : IMasterDataServ
     public async Task<IReadOnlyList<DepartmentDto>> GetDepartmentsAsync(CancellationToken cancellationToken)
     {
         var departments = await dataContext.Department.AsNoTracking()
+            .IgnoreQueryFilters()
+            .Where(item => item.DeletedAtUtc == null)
             .Include(item => item.ParentUnit)
             .OrderBy(item => item.Name)
             .ToListAsync(cancellationToken);
@@ -42,6 +44,8 @@ public sealed class MasterDataService(DataContext dataContext) : IMasterDataServ
     public async Task<DepartmentDto?> GetDepartmentByIdAsync(Guid id, CancellationToken cancellationToken)
     {
         var department = await dataContext.Department.AsNoTracking()
+            .IgnoreQueryFilters()
+            .Where(item => item.DeletedAtUtc == null)
             .Include(item => item.ParentUnit)
             .FirstOrDefaultAsync(item => item.Id == id, cancellationToken);
         return department is null ? null : ToDepartmentDto(department);
@@ -71,18 +75,7 @@ public sealed class MasterDataService(DataContext dataContext) : IMasterDataServ
     {
         var department = await dataContext.Department.FirstOrDefaultAsync(item => item.Id == id, cancellationToken);
         if (department is null) return false;
-        if (await dataContext.Department.AnyAsync(item => item.ParentId == id, cancellationToken) ||
-            await dataContext.Employees.AnyAsync(item => item.DepartmentId == id, cancellationToken) ||
-            await dataContext.ShiftTypes.AnyAsync(item => item.DepartmentId == id, cancellationToken) ||
-            await dataContext.Horizons.AnyAsync(item => item.DepartmentId == id, cancellationToken) ||
-            await dataContext.Rules.AnyAsync(item => item.DepartmentId == id, cancellationToken) ||
-            await dataContext.Demands.AnyAsync(item => item.DepartmentId == id, cancellationToken) ||
-            await dataContext.DemandTemplates.AnyAsync(item => item.DepartmentId == id, cancellationToken))
-        {
-            throw new ResourceConflictException("Org unit is still referenced.");
-        }
-
-        dataContext.Department.Remove(department);
+        department.DeletedAtUtc = DateTime.UtcNow;
         await dataContext.SaveChangesAsync(cancellationToken);
         return true;
     }
@@ -124,14 +117,7 @@ public sealed class MasterDataService(DataContext dataContext) : IMasterDataServ
     {
         var skill = await dataContext.Competencies.FirstOrDefaultAsync(item => item.Id == id, cancellationToken);
         if (skill is null) return false;
-        if (await dataContext.EmployeeCompetencies.AnyAsync(item => item.CompetencyId == id, cancellationToken) ||
-            await dataContext.Demands.AnyAsync(item => item.CompetencyId == id, cancellationToken) ||
-            await dataContext.DemandTemplates.AnyAsync(item => item.CompetencyId == id, cancellationToken))
-        {
-            throw new ResourceConflictException("Competency is still referenced.");
-        }
-
-        dataContext.Competencies.Remove(skill);
+        skill.DeletedAtUtc = DateTime.UtcNow;
         await dataContext.SaveChangesAsync(cancellationToken);
         return true;
     }
@@ -141,6 +127,8 @@ public sealed class MasterDataService(DataContext dataContext) : IMasterDataServ
         CancellationToken cancellationToken)
     {
         var query = dataContext.ShiftTypes.AsNoTracking()
+            .IgnoreQueryFilters()
+            .Where(item => item.DeletedAtUtc == null)
             .Include(item => item.Department).AsQueryable();
         if (departmentId.HasValue)
         {
@@ -154,6 +142,8 @@ public sealed class MasterDataService(DataContext dataContext) : IMasterDataServ
     public async Task<ShiftTypeDto?> GetShiftTypeByIdAsync(Guid id, CancellationToken cancellationToken)
     {
         var shiftType = await dataContext.ShiftTypes.AsNoTracking()
+            .IgnoreQueryFilters()
+            .Where(item => item.DeletedAtUtc == null)
             .Include(item => item.Department)
             .FirstOrDefaultAsync(item => item.Id == id, cancellationToken);
         return shiftType is null ? null : ToShiftTypeDto(shiftType);
@@ -195,15 +185,7 @@ public sealed class MasterDataService(DataContext dataContext) : IMasterDataServ
     {
         var shiftType = await dataContext.ShiftTypes.FirstOrDefaultAsync(item => item.Id == id, cancellationToken);
         if (shiftType is null) return false;
-        if (await dataContext.Assignments.AnyAsync(item => item.ShiftTypeId == id, cancellationToken) ||
-            await dataContext.Demands.AnyAsync(item => item.ShiftTypeId == id, cancellationToken) ||
-            await dataContext.DemandTemplates.AnyAsync(item => item.ShiftTypeId == id, cancellationToken) ||
-            await dataContext.Requests.AnyAsync(item => item.ShiftTypeId == id, cancellationToken))
-        {
-            throw new ResourceConflictException("Shift type is still referenced.");
-        }
-
-        dataContext.ShiftTypes.Remove(shiftType);
+        shiftType.DeletedAtUtc = DateTime.UtcNow;
         await dataContext.SaveChangesAsync(cancellationToken);
         return true;
     }
@@ -241,7 +223,7 @@ public sealed class MasterDataService(DataContext dataContext) : IMasterDataServ
     private async Task EnsureSkillCodeAvailableAsync(string code, Guid? id, CancellationToken cancellationToken)
     {
         var normalizedCode = code.Trim();
-        if (await dataContext.Competencies.AnyAsync(
+        if (await dataContext.Competencies.IgnoreQueryFilters().AnyAsync(
                 item => item.Code.ToLower() == normalizedCode.ToLower() && item.Id != id,
                 cancellationToken))
         {

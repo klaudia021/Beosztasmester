@@ -82,9 +82,17 @@ export class EntityList {
     switch (field.type) {
       case 'checkbox':
         return Boolean(value) ? 'Yes' : 'No';
-      case 'ref':
-        return this.labelFor(field.key, String(value));
+      case 'ref': {
+        const name = row[this.nameField(field.key)];
+        return typeof name === 'string' && name.trim()
+          ? name
+          : this.labelFor(field.key, String(value));
+      }
       case 'multiref': {
+        const names = row[this.nameField(field.key)];
+        if (Array.isArray(names) && names.every(name => typeof name === 'string')) {
+          return names.join(', ') || '—';
+        }
         if (!Array.isArray(value)) return '—';
         return value.map(item => this.labelFor(field.key, String(item))).join(', ') || '—';
       }
@@ -96,6 +104,12 @@ export class EntityList {
   private labelFor(fieldKey: string, value: string): string {
     const option = this.options()[fieldKey]?.find(o => o.value === value);
     return option?.label ?? 'Unknown record';
+  }
+
+  private nameField(fieldKey: string): string {
+    return fieldKey.endsWith('Ids')
+      ? `${fieldKey.slice(0, -3)}Names`
+      : `${fieldKey.slice(0, -2)}Name`;
   }
 
   openDeleteDialog(record: EntityRecord): void {

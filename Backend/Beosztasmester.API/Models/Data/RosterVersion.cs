@@ -3,10 +3,11 @@ using System.ComponentModel.DataAnnotations.Schema;
 
 namespace Beosztasmester.Models.Data
 {
-    public class RosterVersion
+    public class RosterVersion : ISoftDeletable
     {
         [Key]
         public Guid Id { get; set; }
+        public DateTime? DeletedAtUtc { get; set; }
         public Guid HorizonId { get; set; }
         [ForeignKey(nameof(HorizonId))]
         public Horizon Horizon { get; set; } = null!;

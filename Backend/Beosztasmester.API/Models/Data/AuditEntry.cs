@@ -3,10 +3,11 @@ using System.ComponentModel.DataAnnotations.Schema;
 
 namespace Beosztasmester.Models.Data
 {
-    public class AuditEntry
+    public class AuditEntry : ISoftDeletable
     {
         [Key]
         public Guid Id { get; set; }
+        public DateTime? DeletedAtUtc { get; set; }
         public string Entity { get; set; } = string.Empty;
         public Guid EntityId { get; set; }
         public string Operation { get; set; } = string.Empty;

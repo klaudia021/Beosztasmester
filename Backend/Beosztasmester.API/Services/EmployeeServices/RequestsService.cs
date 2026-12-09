@@ -51,7 +51,7 @@ public class RequestsService: IRequestsService
 
     public async Task<EmployeeRequestDto?> GetRequestByIdAsync(Guid id)
     {
-        var request = await _dataContext.Requests.FindAsync(id);
+        var request = await _dataContext.Requests.FirstOrDefaultAsync(item => item.Id == id);
         if (request == null) return null;
 
         return new EmployeeRequestDto
@@ -95,7 +95,7 @@ public class RequestsService: IRequestsService
 
     public async Task<bool> UpdateRequestStatusAsync(Guid id, UpdateRequestStatusDto dto)
     {
-        var request = await _dataContext.Requests.FindAsync(id);
+        var request = await _dataContext.Requests.FirstOrDefaultAsync(item => item.Id == id);
         if (request == null) return false;
 
         request.Status = dto.Status; // e.g. "Approved", "Rejected"
@@ -106,10 +106,10 @@ public class RequestsService: IRequestsService
 
     public async Task<bool> DeleteRequestAsync(Guid id)
     {
-        var request = await _dataContext.Requests.FindAsync(id);
+        var request = await _dataContext.Requests.FirstOrDefaultAsync(item => item.Id == id);
         if (request == null) return false;
 
-        _dataContext.Requests.Remove(request);
+        request.DeletedAtUtc = DateTime.UtcNow;
         await _dataContext.SaveChangesAsync();
 
         return true;

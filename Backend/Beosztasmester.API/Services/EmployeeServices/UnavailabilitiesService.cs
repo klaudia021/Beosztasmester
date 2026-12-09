@@ -26,7 +26,9 @@ public sealed class UnavailabilitiesService(DataContext dataContext) : IUnavaila
         DateTime? toDate,
         CancellationToken cancellationToken)
     {
-        var query = dataContext.Unavailabilities.AsNoTracking()
+        var query = dataContext.Unavailabilities.IgnoreQueryFilters()
+            .AsNoTracking()
+            .Where(item => item.DeletedAtUtc == null)
             .Include(item => item.Employee).AsQueryable();
 
         if (employeeId.HasValue)
@@ -50,7 +52,9 @@ public sealed class UnavailabilitiesService(DataContext dataContext) : IUnavaila
 
     public async Task<UnavailabilityDto?> GetUnavailabilityByIdAsync(Guid id, CancellationToken cancellationToken)
     {
-        var item = await dataContext.Unavailabilities.AsNoTracking()
+        var item = await dataContext.Unavailabilities.IgnoreQueryFilters()
+            .AsNoTracking()
+            .Where(value => value.DeletedAtUtc == null)
             .Include(value => value.Employee)
             .FirstOrDefaultAsync(value => value.Id == id, cancellationToken);
         return item is null ? null : ToDto(item);
@@ -95,7 +99,7 @@ public sealed class UnavailabilitiesService(DataContext dataContext) : IUnavaila
     {
         var item = await dataContext.Unavailabilities.FirstOrDefaultAsync(value => value.Id == id, cancellationToken);
         if (item is null) return false;
-        dataContext.Unavailabilities.Remove(item);
+        item.DeletedAtUtc = DateTime.UtcNow;
         await dataContext.SaveChangesAsync(cancellationToken);
         return true;
     }

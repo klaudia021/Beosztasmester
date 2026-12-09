@@ -51,7 +51,7 @@ public class RulesService : IRulesService
 
     public async Task<RuleDto?> GetRuleByIdAsync(Guid id)
     {
-        var rule = await _dataContext.Rules.FindAsync(id);
+        var rule = await _dataContext.Rules.FirstOrDefaultAsync(item => item.Id == id);
         if (rule == null) return null;
 
         return new RuleDto
@@ -107,7 +107,7 @@ public class RulesService : IRulesService
 
     public async Task<bool> UpdateRuleAsync(Guid id, CreateRuleDto dto)
     {
-        var rule = await _dataContext.Rules.FindAsync(id);
+        var rule = await _dataContext.Rules.FirstOrDefaultAsync(item => item.Id == id);
         if (rule == null) return false;
 
         if (!IsValidJson(dto.ParametersJson))
@@ -128,7 +128,7 @@ public class RulesService : IRulesService
 
     public async Task<bool> ToggleRuleStatusAsync(Guid id, bool isActive)
     {
-        var rule = await _dataContext.Rules.FindAsync(id);
+        var rule = await _dataContext.Rules.FirstOrDefaultAsync(item => item.Id == id);
         if (rule == null) return false;
 
         rule.IsActive = isActive;
@@ -138,10 +138,10 @@ public class RulesService : IRulesService
 
     public async Task<bool> DeleteRuleAsync(Guid id)
     {
-        var rule = await _dataContext.Rules.FindAsync(id);
+        var rule = await _dataContext.Rules.FirstOrDefaultAsync(item => item.Id == id);
         if (rule == null) return false;
 
-        _dataContext.Rules.Remove(rule);
+        rule.DeletedAtUtc = DateTime.UtcNow;
         await _dataContext.SaveChangesAsync();
         return true;
     }

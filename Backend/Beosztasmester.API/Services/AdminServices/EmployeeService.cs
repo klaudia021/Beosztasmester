@@ -1,7 +1,6 @@
 using Beosztasmester.Models;
 using Beosztasmester.Models.Data;
 using Beosztasmester.Models.DTOs;
-using Beosztasmester.Exceptions;
 using Microsoft.EntityFrameworkCore;
 
 namespace Beosztasmester.Services;
@@ -24,9 +23,12 @@ public sealed class EmployeeService(DataContext dataContext) : IEmployeeService
         CancellationToken cancellationToken)
     {
         var query = dataContext.Employees
+            .IgnoreQueryFilters()
             .AsNoTracking()
+            .Where(employee => employee.DeletedAtUtc == null)
             .Include(employee => employee.Department)
-            .Include(employee => employee.EmployeeCompetencies)
+            .Include(employee => employee.EmployeeCompetencies.Where(item =>
+                item.DeletedAtUtc == null && item.Competency.DeletedAtUtc == null))
                 .ThenInclude(employeeCompetency => employeeCompetency.Competency)
             .AsQueryable();
 
@@ -52,9 +54,12 @@ public sealed class EmployeeService(DataContext dataContext) : IEmployeeService
     public async Task<EmployeeDto?> GetEmployeeByIdAsync(Guid id, CancellationToken cancellationToken)
     {
         var employee = await dataContext.Employees
+            .IgnoreQueryFilters()
             .AsNoTracking()
+            .Where(item => item.DeletedAtUtc == null)
             .Include(item => item.Department)
-            .Include(item => item.EmployeeCompetencies)
+            .Include(item => item.EmployeeCompetencies.Where(link =>
+                link.DeletedAtUtc == null && link.Competency.DeletedAtUtc == null))
                 .ThenInclude(item => item.Competency)
             .FirstOrDefaultAsync(item => item.Id == id, cancellationToken);
         return employee is null ? null : ToEmployeeDto(employee);
@@ -83,8 +88,9 @@ public sealed class EmployeeService(DataContext dataContext) : IEmployeeService
     public async Task<EmployeeDto?> UpdateEmployeeAsync(Guid id, UpdateEmployeeDto dto, CancellationToken cancellationToken)
     {
         var employee = await dataContext.Employees
-            .Include(item => item.EmployeeCompetencies)
-            .FirstOrDefaultAsync(item => item.Id == id, cancellationToken);
+            .IgnoreQueryFilters()
+            .Include(item => item.EmployeeCompetencies.Where(link => link.DeletedAtUtc == null))
+            .FirstOrDefaultAsync(item => item.Id == id && item.DeletedAtUtc == null, cancellationToken);
         if (employee is null) return null;
 
         await ValidateEmployeeAsync(dto.OrgUnitId, dto.Status, dto.StartDate, dto.EndDate, dto.CompetencyIds, cancellationToken);
@@ -95,7 +101,13 @@ public sealed class EmployeeService(DataContext dataContext) : IEmployeeService
         employee.EntryDate = ToUtcDate(dto.StartDate);
         employee.ExitDate = dto.EndDate is null ? null : ToUtcDate(dto.EndDate.Value);
 
-        dataContext.EmployeeCompetencies.RemoveRange(employee.EmployeeCompetencies);
+        var endedAt = DateTime.UtcNow;
+        foreach (var employeeCompetency in employee.EmployeeCompetencies)
+        {
+            employeeCompetency.ValidTo = endedAt.Date;
+            employeeCompetency.DeletedAtUtc = endedAt;
+        }
+
         employee.EmployeeCompetencies = CreateEmployeeCompetencies(employee, dto.CompetencyIds);
         await dataContext.SaveChangesAsync(cancellationToken);
         return await GetEmployeeByIdAsync(id, cancellationToken);
@@ -105,15 +117,7 @@ public sealed class EmployeeService(DataContext dataContext) : IEmployeeService
     {
         var employee = await dataContext.Employees.FirstOrDefaultAsync(item => item.Id == id, cancellationToken);
         if (employee is null) return false;
-
-        if (await dataContext.Unavailabilities.AnyAsync(item => item.EmployeeId == id, cancellationToken) ||
-            await dataContext.Requests.AnyAsync(item => item.EmployeeId == id, cancellationToken) ||
-            await dataContext.Assignments.AnyAsync(item => item.EmployeeId == id, cancellationToken))
-        {
-            throw new ResourceConflictException("Employee is still referenced.");
-        }
-
-        dataContext.Employees.Remove(employee);
+        employee.DeletedAtUtc = DateTime.UtcNow;
         await dataContext.SaveChangesAsync(cancellationToken);
         return true;
     }

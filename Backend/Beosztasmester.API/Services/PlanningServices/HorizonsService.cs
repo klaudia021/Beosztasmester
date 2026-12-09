@@ -15,6 +15,7 @@ public interface IHorizonsService
         DateOnly? endDate,
         string? status,
         CancellationToken cancellationToken);
+    Task<bool> DeleteHorizonAsync(Guid id, CancellationToken cancellationToken);
     Task<StartSolveResponseDto?> StartSolveAsync(Guid horizonId, CancellationToken cancellationToken);
     Task<SolverStatusResponseDto?> GetSolverStatusAsync(Guid runId, CancellationToken cancellationToken);
 }
@@ -104,9 +105,11 @@ public class HorizonsService : IHorizonsService
         }
 
         var query = _dataContext.Horizons
+            .IgnoreQueryFilters()
             .AsNoTracking()
+            .Where(horizon => horizon.DeletedAtUtc == null)
             .Include(horizon => horizon.Department)
-            .Include(horizon => horizon.RosterVersions)
+            .Include(horizon => horizon.RosterVersions.Where(version => version.DeletedAtUtc == null))
             .AsQueryable();
 
         if (startDate is DateOnly start)
@@ -152,6 +155,16 @@ public class HorizonsService : IHorizonsService
             horizon.Status,
             horizon.RosterVersions.Any(version => version.Status.Equals("Draft", StringComparison.OrdinalIgnoreCase)),
             activeRuns.Contains(horizon.Id))).ToArray();
+    }
+
+    public async Task<bool> DeleteHorizonAsync(Guid id, CancellationToken cancellationToken)
+    {
+        var horizon = await _dataContext.Horizons.FirstOrDefaultAsync(item => item.Id == id, cancellationToken);
+        if (horizon is null) return false;
+
+        horizon.DeletedAtUtc = DateTime.UtcNow;
+        await _dataContext.SaveChangesAsync(cancellationToken);
+        return true;
     }
 
     public async Task<StartSolveResponseDto?> StartSolveAsync(Guid horizonId, CancellationToken cancellationToken)

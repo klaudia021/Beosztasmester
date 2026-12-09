@@ -57,7 +57,7 @@
                 <th>Org unit</th>
                 <th>Status</th>
                 <th>Warnings</th>
-                <th class="actions-col"></th>
+                <th class="actions-col">Actions</th>
             </tr>
         </thead>
         <tbody>
@@ -86,6 +86,9 @@
                     <app-job-trigger
                         [horizonId]="horizon.id"
                         [disabled]="!canGenerate(horizon)" />
+                    <button class="btn btn-small btn-danger-outline" type="button" (click)="openDeleteDialog(horizon)">
+                        Delete
+                    </button>
                 </td>
             </tr>
             }
@@ -93,3 +96,30 @@
     </table>
 </div>
 }
+
+<dialog
+    #deleteDialog
+    class="confirm-dialog"
+    (cancel)="preventCancelWhileDeleting($event)"
+    (close)="onDeleteDialogClosed()">
+    @if (pendingDelete(); as horizon) {
+    <h2>Delete horizon</h2>
+    @if (deleteError()) {
+    <p class="alert alert-error" role="alert">{{ deleteError() }}</p>
+    }
+    <p>
+        Are you sure you want to delete the horizon for
+        <strong>{{ horizon.orgUnitName }}</strong>
+        ({{ horizon.start }} – {{ horizon.end }})?
+    </p>
+    <p class="muted">It will be hidden from the list. Its roster versions and assignments will be retained.</p>
+    <div class="actions">
+        <button class="btn btn-danger" type="button" [disabled]="deleting()" (click)="confirmDelete()">
+            Delete
+        </button>
+        <button class="btn btn-ghost" type="button" [disabled]="deleting()" (click)="cancelDelete()">
+            Cancel
+        </button>
+    </div>
+    }
+</dialog>

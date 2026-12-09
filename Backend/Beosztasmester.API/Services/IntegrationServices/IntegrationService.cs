@@ -39,9 +39,13 @@ public class IntegrationService : IIntegrationService
 
         // Csak a PUBLIKÁLT beosztásverziók hozzárendeléseit kérjük le
         var assignments = await _dataContext.Assignments
+            .IgnoreQueryFilters()
             .Include(a => a.RosterVersion)
             .Include(a => a.ShiftType)
-            .Where(a => a.EmployeeId == employee.Id && a.RosterVersion.Status == "Published")
+            .Where(a => a.DeletedAtUtc == null &&
+                a.EmployeeId == employee.Id &&
+                a.RosterVersion.DeletedAtUtc == null &&
+                a.RosterVersion.Status == "Published")
             .ToListAsync();
 
         var sb = new StringBuilder();
@@ -82,9 +86,10 @@ public class IntegrationService : IIntegrationService
         if (version == null) return null;
 
         var assignments = await _dataContext.Assignments
+            .IgnoreQueryFilters()
             .Include(a => a.Employee)
             .Include(a => a.ShiftType)
-            .Where(a => a.RosterVersionId == versionId)
+            .Where(a => a.DeletedAtUtc == null && a.RosterVersionId == versionId)
             .ToListAsync();
 
         var sb = new StringBuilder();

@@ -51,7 +51,7 @@
     <p class="alert alert-error" role="alert">{{ deleteError() }}</p>
     }
     <p>Are you sure you want to delete <strong>{{ deleteName() }}</strong>?</p>
-    <p class="muted">This action cannot be undone.</p>
+    <p class="muted">The record will be hidden from lists. Related records will be retained.</p>
     <div class="actions">
         <button class="btn btn-danger" type="button" [disabled]="deleting()" (click)="confirmDelete()">
             Delete

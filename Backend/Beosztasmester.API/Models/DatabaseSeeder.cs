@@ -7,7 +7,7 @@ public static class DatabaseSeeder
 {
     public static async Task SeedAsync(DataContext context, CancellationToken cancellationToken = default)
     {
-        if (await context.Department.AnyAsync(cancellationToken))
+        if (await context.Department.IgnoreQueryFilters().AnyAsync(cancellationToken))
         {
             await UpdateExistingSeedDataAsync(context, cancellationToken);
             return;
@@ -222,7 +222,7 @@ public static class DatabaseSeeder
         DataContext context,
         CancellationToken cancellationToken)
     {
-        var departments = await context.Department.ToListAsync(cancellationToken);
+        var departments = await context.Department.IgnoreQueryFilters().ToListAsync(cancellationToken);
         var departmentsByName = new Dictionary<string, Department>(StringComparer.OrdinalIgnoreCase);
         foreach (var department in departments)
         {
@@ -257,7 +257,7 @@ public static class DatabaseSeeder
             (LegacyName: "Employee 10", Name: "Molnár Réka", DepartmentName: "Diagnostic Imaging")
         };
         var legacyNames = legacyEmployeeNames.Select(item => item.LegacyName).ToArray();
-        var employees = await context.Employees.ToListAsync(cancellationToken);
+        var employees = await context.Employees.IgnoreQueryFilters().ToListAsync(cancellationToken);
         foreach (var employee in employees.Where(employee => legacyNames.Contains(employee.Name)))
         {
             var seed = legacyEmployeeNames.Single(item => item.LegacyName == employee.Name);
@@ -269,6 +269,7 @@ public static class DatabaseSeeder
         await RepairSeedAssignmentsAsync(context, employees, cancellationToken);
 
         var departmentIdsWithShiftTypes = await context.ShiftTypes
+            .IgnoreQueryFilters()
             .Select(shiftType => shiftType.DepartmentId)
             .Distinct()
             .ToListAsync(cancellationToken);

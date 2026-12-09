@@ -1,0 +1,22 @@
+.confirm-dialog {
+    width: min(440px, calc(100vw - 32px));
+    max-width: none;
+    padding: var(--space-6);
+    border: 1px solid var(--color-border);
+    border-radius: var(--radius);
+    color: var(--color-text);
+    background: var(--color-surface);
+    box-shadow: var(--shadow);
+}
+
+.confirm-dialog::backdrop {
+    background: rgb(0 0 0 / 45%);
+}
+
+.confirm-dialog h2 {
+    margin-top: 0;
+}
+
+.confirm-dialog .actions {
+    justify-content: flex-end;
+}

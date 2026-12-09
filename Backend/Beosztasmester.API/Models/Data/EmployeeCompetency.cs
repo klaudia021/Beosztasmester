@@ -3,10 +3,11 @@ using System.ComponentModel.DataAnnotations.Schema;
 
 namespace Beosztasmester.Models.Data
 {
-    public class EmployeeCompetency
+    public class EmployeeCompetency : ISoftDeletable
     {
         [Key]
         public Guid Id { get; set; }
+        public DateTime? DeletedAtUtc { get; set; }
         public Guid EmployeeId { get; set; }
 
         [ForeignKey(nameof(EmployeeId))]

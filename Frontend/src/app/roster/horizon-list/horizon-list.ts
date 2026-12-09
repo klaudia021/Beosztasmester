@@ -1,4 +1,5 @@
-import { Component, computed, inject, signal } from '@angular/core';
+import { HttpErrorResponse } from '@angular/common/http';
+import { Component, computed, ElementRef, inject, signal, ViewChild } from '@angular/core';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { EMPTY, Subject, catchError, finalize, startWith, switchMap } from 'rxjs';
 import { JobTrigger } from '../job-trigger/job-trigger';
@@ -11,7 +12,8 @@ type HorizonStatusFilter = HorizonSummary['status'] | 'ALL';
   selector: 'app-horizon-list',
   standalone: true,
   imports: [JobTrigger],
-  templateUrl: './horizon-list.html'
+  templateUrl: './horizon-list.html',
+  styleUrl: './horizon-list.css'
 })
 export class HorizonList {
   private readonly rosterService = inject(RosterService);
@@ -21,6 +23,9 @@ export class HorizonList {
   readonly loading = signal(true);
   readonly error = signal<string | null>(null);
   readonly status = this.rosterService.status;
+  readonly pendingDelete = signal<HorizonSummary | null>(null);
+  readonly deleting = signal(false);
+  readonly deleteError = signal<string | null>(null);
   readonly startDateFilter = signal('');
   readonly endDateFilter = signal('');
   readonly statusFilter = signal<HorizonStatusFilter>('ALL');
@@ -38,6 +43,8 @@ export class HorizonList {
     Boolean(this.startDateFilter() && this.endDateFilter() &&
       this.startDateFilter() > this.endDateFilter())
   );
+  @ViewChild('deleteDialog') private deleteDialog?: ElementRef<HTMLDialogElement>;
+
   constructor() {
     this.filterChanges.pipe(
       startWith(this.currentFilters()),
@@ -117,5 +124,47 @@ export class HorizonList {
     return horizon.status !== 'CLOSED' &&
       horizon.status !== 'ARCHIVED' &&
       !horizon.hasActiveSolverRun;
+  }
+
+  openDeleteDialog(horizon: HorizonSummary): void {
+    this.pendingDelete.set(horizon);
+    this.deleteError.set(null);
+    this.deleteDialog?.nativeElement.showModal();
+  }
+
+  cancelDelete(): void {
+    if (!this.deleting()) {
+      this.deleteDialog?.nativeElement.close();
+    }
+  }
+
+  preventCancelWhileDeleting(event: Event): void {
+    if (this.deleting()) {
+      event.preventDefault();
+    }
+  }
+
+  onDeleteDialogClosed(): void {
+    this.pendingDelete.set(null);
+    this.deleteError.set(null);
+    this.deleting.set(false);
+  }
+
+  confirmDelete(): void {
+    const horizon = this.pendingDelete();
+    if (!horizon || this.deleting()) return;
+
+    this.deleting.set(true);
+    this.rosterService.deleteHorizon(horizon.id).subscribe({
+      next: () => {
+        this.horizons.update(horizons => horizons.filter(item => item.id !== horizon.id));
+        this.deleteDialog?.nativeElement.close();
+      },
+      error: (error: HttpErrorResponse) => {
+        console.error('Could not delete horizon:', error);
+        this.deleteError.set('Could not delete the horizon. Please try again.');
+        this.deleting.set(false);
+      }
+    });
   }
 }

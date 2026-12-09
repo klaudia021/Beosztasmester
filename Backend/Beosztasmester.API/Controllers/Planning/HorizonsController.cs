@@ -42,6 +42,10 @@ public class HorizonsController : ControllerBase
         return result is null ? NotFound() : Ok(result);
     }
 
+    [HttpDelete("{id:guid}")]
+    public async Task<IActionResult> DeleteHorizon(Guid id, CancellationToken cancellationToken) =>
+        await _horizonsService.DeleteHorizonAsync(id, cancellationToken) ? NoContent() : NotFound();
+
     /// <summary>
     /// POST /api/horizons/{id}/solve — Solver indítása (202 Accepted)
     /// </summary>

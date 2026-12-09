@@ -45,6 +45,10 @@ export class RosterService {
     return this.http.get<HorizonSummary[]>(`${environment.apiUrl}/api/horizons`, { params });
   }
 
+  deleteHorizon(horizonId: string): Observable<void> {
+    return this.http.delete<void>(`${environment.apiUrl}/api/horizons/${horizonId}`);
+  }
+
   solve(horizonId: string) {
     return this.http.post<{ runId: string }>(
       `${environment.apiUrl}/api/horizons/${horizonId}/solve`,

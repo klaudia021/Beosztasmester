@@ -10,6 +10,7 @@ public interface IRostersService
     Task<RosterVersionDto?> GetRosterVersionByIdAsync(Guid versionId);
     Task<IEnumerable<RosterVersionDto>> GetRostersByHorizonAsync(Guid horizonId);
     Task<RosterVersionDto> CreateRosterVersionAsync(Guid horizonId, string createdBy);
+    Task<bool> DeleteRosterVersionAsync(Guid versionId);
     Task<ValidationResultDto> PatchAssignmentsAsync(Guid versionId, List<PatchAssignmentDto> patchDtos);
     Task<ValidationResultDto> ValidateRosterVersionAsync(Guid versionId);
     Task<RosterDiffDto?> CompareRosterVersionsAsync(Guid versionAId, Guid versionBId);
@@ -54,6 +55,11 @@ public class RostersService: IRostersService
 
     public async Task<IEnumerable<RosterVersionDto>> GetRostersByHorizonAsync(Guid horizonId)
     {
+        if (!await _dataContext.Horizons.AnyAsync(horizon => horizon.Id == horizonId))
+        {
+            return [];
+        }
+
         var versions = await _dataContext.RosterVersions
             .Where(v => v.HorizonId == horizonId)
             .OrderByDescending(v => v.VersionNumber)
@@ -74,6 +80,7 @@ public class RostersService: IRostersService
     {
         // Kiszámoljuk a következő verziószámot az adott horizonton belül
         var maxVersionNumber = await _dataContext.RosterVersions
+            .IgnoreQueryFilters()
             .Where(v => v.HorizonId == horizonId)
             .MaxAsync(v => (int?)v.VersionNumber) ?? 0;
 
@@ -101,6 +108,17 @@ public class RostersService: IRostersService
         };
     }
 
+    public async Task<bool> DeleteRosterVersionAsync(Guid versionId)
+    {
+        var version = await _dataContext.RosterVersions
+            .FirstOrDefaultAsync(item => item.Id == versionId);
+        if (version is null) return false;
+
+        version.DeletedAtUtc = DateTime.UtcNow;
+        await _dataContext.SaveChangesAsync();
+        return true;
+    }
+
     /// <summary>
     /// F5: Kézi módosítások végrehajtása (zárolás/feloldás, műszak törlés/hozzáadás)
     /// </summary>
@@ -126,7 +144,7 @@ public class RostersService: IRostersService
                 // Műszak törlése
                 if (existingAssignment != null)
                 {
-                    _dataContext.Assignments.Remove(existingAssignment);
+                    existingAssignment.DeletedAtUtc = DateTime.UtcNow;
                 }
             }
             else
@@ -174,6 +192,12 @@ public class RostersService: IRostersService
             TotalSoftPenalty = 0
         };
 
+        if (!await _dataContext.RosterVersions.AnyAsync(version => version.Id == versionId))
+        {
+            result.IsValid = false;
+            return result;
+        }
+
         var assignments = await _dataContext.Assignments
             .Where(a => a.RosterVersionId == versionId)
             .ToListAsync();
@@ -203,6 +227,16 @@ public class RostersService: IRostersService
     /// </summary>
     public async Task<RosterDiffDto?> CompareRosterVersionsAsync(Guid versionAId, Guid versionBId)
     {
+        var existingVersionCount = await _dataContext.RosterVersions
+            .Where(version => version.Id == versionAId || version.Id == versionBId)
+            .Select(version => version.Id)
+            .Distinct()
+            .CountAsync();
+        if (existingVersionCount != (versionAId == versionBId ? 1 : 2))
+        {
+            return null;
+        }
+
         var assignmentsA = await _dataContext.Assignments
             .Where(a => a.RosterVersionId == versionAId)
             .ToListAsync();
@@ -267,7 +301,7 @@ public class RostersService: IRostersService
 
     public async Task<bool> PublishRosterVersionAsync(Guid versionId)
     {
-        var version = await _dataContext.RosterVersions.FindAsync(versionId);
+        var version = await _dataContext.RosterVersions.FirstOrDefaultAsync(item => item.Id == versionId);
         if (version == null) return false;
 
         version.Status = "Published";
