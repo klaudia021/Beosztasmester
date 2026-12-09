@@ -1,26 +1,24 @@
-import { Component, inject } from '@angular/core';
+import { Component, Input, computed, inject } from '@angular/core';
 import { RosterService } from '../roster.service';
 
 @Component({
   selector: 'app-job-trigger',
+  standalone: true,
   imports: [],
   templateUrl: './job-trigger.html'
 })
 export class JobTrigger {
-  private rosterService = inject(RosterService);
+  private readonly rosterService = inject(RosterService);
 
-  status = this.rosterService.status;
+  @Input({ required: true }) horizonId!: string;
+  @Input() disabled = false;
+
+  readonly isBusy = computed(() => {
+    const status = this.rosterService.status();
+    return status === 'QUEUED' || status === 'RUNNING';
+  });
 
   start() {
-    const horizonId = 1;
-    console.log('Sending solve request...');
-
-    this.rosterService.solve(horizonId).subscribe({
-      next: response => this.rosterService.startPolling(response.runId),
-      error: err => {
-        console.error('Solve failed:', err);
-        this.rosterService.status.set('FAILED');
-      }
-    });
+    this.rosterService.generate(this.horizonId);
   }
 }

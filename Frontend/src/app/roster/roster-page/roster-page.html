@@ -3,9 +3,18 @@
 </header>
 
 <section class="card">
-    <app-job-trigger />
+    <app-horizon-list />
 </section>
 
+@if (employeeNamesError()) {
+<p class="alert alert-error">{{ employeeNamesError() }}</p>
+}
+@if (hasUnresolvedEmployeeNames()) {
+<p class="alert alert-error">Some roster employees could not be matched to names.</p>
+}
+
 <section class="card">
-    <app-roster-grid [roster]="roster.roster" />
+    <app-roster-grid
+        [roster]="rosterService.roster"
+        [employeeNames]="employeeNames" />
 </section>

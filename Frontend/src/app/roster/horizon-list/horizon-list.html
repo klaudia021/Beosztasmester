@@ -1,0 +1,57 @@
+<div class="page-header">
+    <h2>Available horizons</h2>
+    <span class="badge">Status: {{ status() }}</span>
+</div>
+
+@if (error()) {
+<p class="alert alert-error">{{ error() }}</p>
+} @else if (loading()) {
+<p class="muted">Loading horizons…</p>
+} @else if (horizons().length === 0) {
+<div class="empty">No horizons are available.</div>
+} @else {
+<div class="table-wrap">
+    <table class="table">
+        <thead>
+            <tr>
+                <th>Date range</th>
+                <th>Duration</th>
+                <th>Org unit</th>
+                <th>Status</th>
+                <th>Warnings</th>
+                <th class="actions-col"></th>
+            </tr>
+        </thead>
+        <tbody>
+            @for (horizon of horizons(); track horizon.id) {
+            <tr>
+                <td>
+                    <time [attr.datetime]="horizon.start">{{ horizon.start }}</time>
+                    –
+                    <time [attr.datetime]="horizon.end">{{ horizon.end }}</time>
+                </td>
+                <td>{{ durationLabel(horizon) }}</td>
+                <td>{{ horizon.orgUnitName }}</td>
+                <td><span class="badge">{{ statusLabel(horizon.status) }}</span></td>
+                <td>
+                    @if (horizon.hasDraftRoster) {
+                    <p class="alert alert-error">Generating may overwrite an existing draft roster.</p>
+                    }
+                    @if (horizon.hasActiveSolverRun) {
+                    <p class="alert alert-error">A solver run is already active for this horizon.</p>
+                    }
+                    @if (horizon.status === 'CLOSED' || horizon.status === 'ARCHIVED') {
+                    <p class="muted">This horizon is not available for generation.</p>
+                    }
+                </td>
+                <td class="actions-col">
+                    <app-job-trigger
+                        [horizonId]="horizon.id"
+                        [disabled]="!canGenerate(horizon)" />
+                </td>
+            </tr>
+            }
+        </tbody>
+    </table>
+</div>
+}

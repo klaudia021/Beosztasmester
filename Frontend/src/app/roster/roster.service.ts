@@ -1,51 +1,89 @@
 import { Injectable, inject, signal } from '@angular/core';
 import { HttpClient } from '@angular/common/http';
-import { interval, switchMap, takeWhile } from 'rxjs';
+import { Observable, interval, switchMap, takeWhile } from 'rxjs';
 import { environment } from '../../environments/environment';
 
+export interface Assignment {
+  employeeId: string;
+  date: string;
+  shiftType: string;
+}
+
+export interface HorizonSummary {
+  id: string;
+  start: string;
+  end: string;
+  orgUnitName: string;
+  status: 'DRAFT' | 'OPEN' | 'PUBLISHED' | 'CLOSED' | 'ARCHIVED';
+  hasDraftRoster: boolean;
+  hasActiveSolverRun: boolean;
+}
+
 interface StatusResponse {
-  status: 'QUEUED' | 'RUNNING' | 'DONE';
-  roster?: any[];
+  status: 'QUEUED' | 'RUNNING' | 'DONE' | 'FAILED';
+  roster?: Assignment[];
 }
 
 @Injectable({ providedIn: 'root' })
 export class RosterService {
-  private http = inject(HttpClient);
+  private readonly http = inject(HttpClient);
 
   status = signal<string>('idle');
-  roster = signal<any[] | null>(null);
+  roster = signal<Assignment[] | null>(null);
 
-    startPolling(runId: string) {
-        console.log(`Starting to poll for run ${runId}`);
+  listHorizons(): Observable<HorizonSummary[]> {
+    return this.http.get<HorizonSummary[]>(`${environment.apiUrl}/api/horizons`);
+  }
 
-        interval(1500)
-            .pipe(
-                switchMap(() => this.http.get<StatusResponse>(`${environment.apiUrl}/api/horizons/${runId}`)),
-                takeWhile(res => res.status !== 'DONE', true)
-            )
-            .subscribe({
-                next: res => {
-                    console.log('Poll response:', res.status);
-                    this.status.set(res.status);
-                    if (res.status === 'DONE' && res.roster) {
-                        console.log('Roster received:', res.roster);
-                        this.roster.set(res.roster);
-                    }
-                },
-                error: err => {
-                    console.error('Polling failed:', err);
-                    this.status.set('FAILED');
-                }
-            });
-    }
+  solve(horizonId: string) {
+    return this.http.post<{ runId: string }>(
+      `${environment.apiUrl}/api/horizons/${horizonId}/solve`,
+      {}
+    );
+  }
 
-    createHorizon(orgUnitId: number, start: string, end: string) {
-        return this.http.post<{ id: number }>(`${ environment.apiUrl }/api/horizons`, {
-            orgUnitId, start, end
-        });
-    }
+  generate(horizonId: string): void {
+    if (this.status() === 'QUEUED' || this.status() === 'RUNNING') return;
 
-    solve(horizonId: number) {
-        return this.http.post<{ runId: string }>(`${environment.apiUrl}/api/horizons/${horizonId}/solve`, {});
-    }
+    this.status.set('QUEUED');
+    this.roster.set(null);
+    console.log('Starting roster generation...');
+
+    this.solve(horizonId).subscribe({
+      next: response => {
+        console.log('Solver run started.');
+        this.startPolling(response.runId);
+      },
+      error: error => {
+        console.error('Roster generation failed:', error);
+        this.status.set('FAILED');
+      }
+    });
+  }
+
+  startPolling(runId: string): void {
+    console.log('Starting to poll solver status.');
+
+    interval(1500)
+      .pipe(
+        switchMap(() =>
+          this.http.get<StatusResponse>(`${environment.apiUrl}/api/solver-runs/${runId}`)
+        ),
+        takeWhile(response => response.status !== 'DONE' && response.status !== 'FAILED', true)
+      )
+      .subscribe({
+        next: response => {
+          console.log('Poll response:', response.status);
+          this.status.set(response.status);
+          if (response.status === 'DONE') {
+            console.log('Roster received.');
+            this.roster.set(response.roster ?? null);
+          }
+        },
+        error: error => {
+          console.error('Polling failed:', error);
+          this.status.set('FAILED');
+        }
+      });
+  }
 }

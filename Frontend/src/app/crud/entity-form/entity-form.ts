@@ -3,18 +3,20 @@ import { FormControl, FormGroup, ReactiveFormsModule, Validators } from '@angula
 import type { ValidatorFn } from '@angular/forms';
 import { ActivatedRoute, Router, RouterLink } from '@angular/router';
 import { CrudService } from '../crud.service';
+import type { EntityRecord } from '../crud.service';
 import { ENTITIES } from '../entity-config';
 import type { EntityConfig, FieldConfig, Option } from '../entity-config';
 
 @Component({
   selector: 'app-entity-form',
+  standalone: true,
   imports: [ReactiveFormsModule, RouterLink],
   templateUrl: './entity-form.html'
 })
 export class EntityForm {
-  private route = inject(ActivatedRoute);
-  private router = inject(Router);
-  private crud = inject(CrudService);
+  private readonly route = inject(ActivatedRoute);
+  private readonly router = inject(Router);
+  private readonly crud = inject(CrudService);
 
   config = signal<EntityConfig | null>(null);
   recordId = signal<string | null>(null);   // null = create mode, a value = edit mode
@@ -44,6 +46,9 @@ export class EntityForm {
       const validators: ValidatorFn[] = [];
       if (field.required) validators.push(Validators.required);
       if (field.min !== undefined) validators.push(Validators.min(field.min));
+      if (config.key === 'org-units' && field.key === 'parentId' && id) {
+        validators.push(control => control.value === id ? { selfParent: true } : null);
+      }
       controls[field.key] = new FormControl(this.emptyValue(field), validators);
     }
     this.form = new FormGroup(controls);
@@ -51,10 +56,17 @@ export class EntityForm {
     // 2. Load the choices for dropdowns / checkbox lists
     for (const field of config.fields) {
       if (field.ref) {
-        this.crud.options(field.ref).subscribe(opts => {
-          // A record must not be chosen as its own parent
-          const visible = field.ref === config.key && id ? opts.filter(o => String(o.value) !== id) : opts;
-          this.options.update(map => ({ ...map, [field.key]: visible }));
+        this.crud.options(field.ref).subscribe({
+          next: options => {
+            const visible = field.ref === config.key && id
+              ? options.filter(option => option.value !== id)
+              : options;
+            this.options.update(map => ({ ...map, [field.key]: visible }));
+          },
+          error: error => {
+            console.error(`Could not load ${field.ref} options:`, error);
+            this.error.set(`Could not load options for ${field.label}.`);
+          }
         });
       }
     }
@@ -63,7 +75,7 @@ export class EntityForm {
     if (id) {
       this.loading.set(true);
       this.crud.get(config.key, id).subscribe({
-        next: record => {
+        next: (record: EntityRecord) => {
           this.form.patchValue(record);
           this.loading.set(false);
         },
@@ -75,7 +87,7 @@ export class EntityForm {
     }
   }
 
-  private emptyValue(field: FieldConfig): any {
+  private emptyValue(field: FieldConfig): string | boolean | null | string[] {
     switch (field.type) {
       case 'checkbox':
         return false;
@@ -90,16 +102,18 @@ export class EntityForm {
     }
   }
 
-  isChecked(key: string, value: string | number): boolean {
-    const current: (string | number)[] = this.form.get(key)?.value ?? [];
-    return current.includes(value);
+  isChecked(key: string, value: string): boolean {
+    const current: unknown = this.form.get(key)?.value;
+    return Array.isArray(current) && current.includes(value);
   }
 
-  toggle(key: string, value: string | number, event: Event) {
+  toggle(key: string, value: string, event: Event) {
     const control = this.form.get(key)!;
-    const current: (string | number)[] = control.value ?? [];
-    const checked = (event.target as HTMLInputElement).checked;
-    control.setValue(checked ? [...current, value] : current.filter(v => v !== value));
+    const current: unknown = control.value;
+    const values = Array.isArray(current) ? current.filter((item): item is string => typeof item === 'string') : [];
+    const target = event.target;
+    if (!(target instanceof HTMLInputElement)) return;
+    control.setValue(target.checked ? [...values, value] : values.filter(item => item !== value));
   }
 
   errorText(field: FieldConfig): string | null {
@@ -107,6 +121,7 @@ export class EntityForm {
     if (!control || !control.touched || control.valid) return null;
     if (control.hasError('required')) return 'This field is required.';
     if (control.hasError('min')) return `Must be at least ${field.min}.`;
+    if (control.hasError('selfParent')) return 'An org unit cannot be its own parent.';
     return 'Invalid value.';
   }
 

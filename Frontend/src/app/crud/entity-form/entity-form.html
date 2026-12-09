@@ -14,12 +14,14 @@
     <form class="card form" [formGroup]="form" (ngSubmit)="save()">
         @for (field of cfg.fields; track field.key) {
         <div class="field">
-            @if (field.type === 'checkbox') {
+            @switch (field.type) {
+            @case ('checkbox') {
             <label class="checkbox">
                 <input type="checkbox" [formControlName]="field.key" />
                 {{ field.label }}
             </label>
-            } @else {
+            }
+            @default {
             <label [attr.for]="field.key">
                 {{ field.label }}
                 @if (field.required) {
@@ -70,10 +72,11 @@
             <input type="text" [id]="field.key" [formControlName]="field.key" />
             }
             }
+            }
+            }
 
             @if (errorText(field); as message) {
             <p class="field-error">{{ message }}</p>
-            }
             }
         </div>
         }
