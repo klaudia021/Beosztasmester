@@ -3,10 +3,12 @@ import { RosterPage } from './roster/roster-page/roster-page';
 import { EntityList } from './crud/entity-list/entity-list';
 import { EntityForm } from './crud/entity-form/entity-form';
 import { EntityDelete } from './crud/entity-delete/entity-delete';
+import { RulesPage } from './rules/rules-page';
 
 export const routes: Routes = [
     { path: '', pathMatch: 'full', redirectTo: 'roster' },
     { path: 'roster', component: RosterPage },
+    { path: 'rules', component: RulesPage },
 
     // CRUD pages, shared by every entity (:entity = employees, competencies, ...)
     { path: ':entity', component: EntityList },                 // Read

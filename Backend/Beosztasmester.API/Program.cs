@@ -2,6 +2,7 @@ using Beosztasmester.Exceptions;
 using Beosztasmester.Middleware;
 using Beosztasmester.Models;
 using Beosztasmester.Services;
+using Beosztasmester.Services.RuleCatalog;
 using Microsoft.EntityFrameworkCore;
 
 namespace Beosztasmester;
@@ -18,6 +19,24 @@ public partial class Program
         builder.Services.AddScoped<IEmployeeService, EmployeeService>();
         builder.Services.AddScoped<IMasterDataService, MasterDataService>();
         builder.Services.AddScoped<IRulesService, RulesService>();
+        builder.Services.AddSingleton<IRuleTypeDefinition, CoverageRule>();
+        builder.Services.AddSingleton<IRuleTypeDefinition, OneShiftPerDayRule>();
+        builder.Services.AddSingleton<IRuleTypeDefinition, MinimumRestRule>();
+        builder.Services.AddSingleton<IRuleTypeDefinition, CompetencyRule>();
+        builder.Services.AddSingleton<IRuleTypeDefinition, UnavailabilityRule>();
+        builder.Services.AddSingleton<IRuleTypeDefinition, MaximumHoursRule>();
+        builder.Services.AddSingleton<IRuleTypeDefinition, MaximumConsecutiveWorkDaysRule>();
+        builder.Services.AddSingleton<IRuleTypeDefinition, MaximumConsecutiveNightsRule>();
+        builder.Services.AddSingleton<IRuleTypeDefinition, MinimumDaysOffRule>();
+        builder.Services.AddSingleton<IRuleTypeDefinition, RequestsRule>();
+        builder.Services.AddSingleton<IRuleTypeDefinition, WorkloadEvennessRule>();
+        builder.Services.AddSingleton<IRuleTypeDefinition, FairNightDistributionRule>();
+        builder.Services.AddSingleton<IRuleTypeDefinition, FairWeekendDistributionRule>();
+        builder.Services.AddSingleton<IRuleTypeDefinition, PatternStabilityRule>();
+        builder.Services.AddSingleton<IRuleTypeDefinition, OverCoverageRule>();
+        builder.Services.AddSingleton<IRuleTypeDefinition, PreviousVersionDeviationRule>();
+        builder.Services.AddSingleton<RuleTypeRegistry>();
+        builder.Services.AddSingleton<IRosterValidator, RosterValidator>();
 
         builder.Services.AddScoped<IRequestsService, RequestsService>();
         builder.Services.AddScoped<IUnavailabilitiesService, UnavailabilitiesService>();

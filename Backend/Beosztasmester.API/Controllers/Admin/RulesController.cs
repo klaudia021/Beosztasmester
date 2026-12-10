@@ -1,5 +1,6 @@
 using Beosztasmester.Models.DTOs;
 using Beosztasmester.Services;
+using Beosztasmester.Services.RuleCatalog;
 using Microsoft.AspNetCore.Mvc;
 
 namespace Beosztasmester.Controllers.Admin
@@ -9,12 +10,19 @@ namespace Beosztasmester.Controllers.Admin
     public class RulesController : ControllerBase
     {
         private readonly IRulesService _rulesService;
+        private readonly RuleTypeRegistry _ruleTypes;
 
-        public RulesController(IRulesService rulesService)
+        public RulesController(IRulesService rulesService, RuleTypeRegistry ruleTypes)
         {
             _rulesService = rulesService;
+            _ruleTypes = ruleTypes;
         }
 
+        /// <summary>Returns registered rule types, their schemas, defaults, and localized descriptions.</summary>
+        [HttpGet("/api/rule-types")]
+        [ProducesResponseType(typeof(IReadOnlyList<RuleTypeCatalogItem>), StatusCodes.Status200OK)]
+        public ActionResult<IReadOnlyList<RuleTypeCatalogItem>> GetRuleTypes() =>
+            Ok(_ruleTypes.GetCatalog());
 
         /// <summary>
         /// Egy szervezeti egység szabályainak lekérdezése
@@ -56,6 +64,10 @@ namespace Beosztasmester.Controllers.Admin
                 var result = await _rulesService.CreateRuleAsync(dto);
                 return CreatedAtAction(nameof(GetRule), new { id = result.Id }, result);
             }
+            catch (RuleInputValidationException ex)
+            {
+                return BadRequest(new { errors = ex.Errors });
+            }
             catch (ArgumentException ex)
             {
                 return BadRequest(new { message = ex.Message });
@@ -74,6 +86,10 @@ namespace Beosztasmester.Controllers.Admin
                 if (!updated) return NotFound();
 
                 return NoContent();
+            }
+            catch (RuleInputValidationException ex)
+            {
+                return BadRequest(new { errors = ex.Errors });
             }
             catch (ArgumentException ex)
             {

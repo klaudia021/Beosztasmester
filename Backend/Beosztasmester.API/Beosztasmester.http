@@ -7,6 +7,10 @@
 @horizonId = 00000000-0000-0000-0000-000000000003
 @runId = 00000000-0000-0000-0000-000000000004
 
+### Get typed rule catalog for schema-generated rule forms
+GET {{baseUrl}}/api/rule-types
+Accept: application/json
+
 ### Org units
 GET {{baseUrl}}/api/org-units
 Accept: application/json

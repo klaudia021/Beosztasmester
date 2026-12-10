@@ -1,0 +1,31 @@
+{
+  "instanceId": "M-01",
+  "horizon": { "start": "2026-03-01", "days": 28 },
+  "shiftTypes": [
+    { "code": "D", "start": "06:00", "durationMin": 480, "night": false },
+    { "code": "A", "start": "14:00", "durationMin": 480, "night": false },
+    { "code": "N", "start": "22:00", "durationMin": 480, "night": true }
+  ],
+  "skills": ["RN", "SENIOR"],
+  "employees": [
+    {
+      "id": "E001",
+      "contractHoursPerWeek": 40,
+      "skills": ["RN"],
+      "allowedShiftTypes": ["D", "A", "N"],
+      "unavailable": [{ "from": "2026-03-05", "to": "2026-03-09" }]
+    }
+  ],
+  "demand": [
+    { "date": "2026-03-01", "shiftType": "D", "skill": null, "min": 1, "max": 2 },
+    { "date": "2026-03-01", "shiftType": "D", "skill": "SENIOR", "min": 1, "max": null }
+  ],
+  "requests": [
+    { "employeeId": "E001", "date": "2026-03-12", "type": "DAY_OFF", "priority": 2 }
+  ],
+  "rules": [
+    { "type": "MAX_CONSECUTIVE_NIGHTS", "hard": true, "params": { "max": 3 } },
+    { "type": "MIN_REST_HOURS", "hard": true, "params": { "hours": 11 } },
+    { "type": "FAIR_NIGHT_DISTRIBUTION", "hard": false, "weight": 5, "params": {} }
+  ]
+}

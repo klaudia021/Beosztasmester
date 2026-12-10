@@ -3,6 +3,7 @@ using Microsoft.EntityFrameworkCore;
 using Beosztasmester.Models;
 using Beosztasmester.Models.Data;
 using Beosztasmester.Models.DTOs;
+using Beosztasmester.Services.RuleCatalog;
 
 namespace Beosztasmester.Services;
 
@@ -21,10 +22,12 @@ public interface IRulesService
 public class RulesService : IRulesService
 {
     private readonly DataContext _dataContext;
+    private readonly RuleTypeRegistry _ruleTypes;
 
-    public RulesService(DataContext c)
+    public RulesService(DataContext c, RuleTypeRegistry ruleTypes)
     {
         _dataContext = c;
+        _ruleTypes = ruleTypes;
     }
     public async Task<IEnumerable<RuleDto>> GetRulesAsync(Guid departmentId, bool? isActiveOnly)
     {
@@ -70,17 +73,13 @@ public class RulesService : IRulesService
 
     public async Task<RuleDto> CreateRuleAsync(CreateRuleDto dto)
     {
-        // Validáljuk a JSON formátumot
-        if (!IsValidJson(dto.ParametersJson))
-        {
-            throw new ArgumentException("A megadott ParametersJson érvénytelen JSON formátum!");
-        }
+        var type = ValidateRule(dto);
 
         var rule = new Rule
         {
             DepartmentId = dto.DepartmentId,
-            TypeCode = dto.TypeCode,
-            Scope = dto.Scope,
+            TypeCode = type.Key,
+            Scope = CanonicalScope(dto.Scope),
             ScopeRefId = dto.ScopeRefId,
             IsHard = dto.IsHard,
             Weight = dto.Weight,
@@ -110,13 +109,10 @@ public class RulesService : IRulesService
         var rule = await _dataContext.Rules.FirstOrDefaultAsync(item => item.Id == id);
         if (rule == null) return false;
 
-        if (!IsValidJson(dto.ParametersJson))
-        {
-            throw new ArgumentException("A megadott ParametersJson érvénytelen JSON formátum!");
-        }
+        var type = ValidateRule(dto);
 
-        rule.TypeCode = dto.TypeCode;
-        rule.Scope = dto.Scope;
+        rule.TypeCode = type.Key;
+        rule.Scope = CanonicalScope(dto.Scope);
         rule.ScopeRefId = dto.ScopeRefId;
         rule.IsHard = dto.IsHard;
         rule.Weight = dto.Weight;
@@ -201,17 +197,50 @@ public class RulesService : IRulesService
         };
     }
 
-    private static bool IsValidJson(string strInput)
+    private IRuleTypeDefinition ValidateRule(CreateRuleDto dto)
     {
-        if (string.IsNullOrWhiteSpace(strInput)) return false;
-        try
+        var errors = new List<RuleFieldError>();
+        if (dto.DepartmentId == Guid.Empty)
+            errors.Add(new RuleFieldError("departmentId", "A szervezeti egység megadása kötelező."));
+        var definition = _ruleTypes.Find(dto.TypeCode);
+        if (definition is null)
+            errors.Add(new RuleFieldError("typeCode", "Ismeretlen szabálytípus."));
+        else
         {
-            using var jsonDoc = JsonDocument.Parse(strInput);
-            return true;
+            errors.AddRange(RuleParameterValidator.Validate(definition, dto.ParametersJson));
+            if (!definition.IsConfigurable && dto.IsHard != definition.DefaultIsHard)
+                errors.Add(new RuleFieldError("isHard", "Ennek a szabálytípusnak a besorolása nem módosítható."));
         }
-        catch (JsonException)
-        {
-            return false;
-        }
+
+        var scope = NormalizeScope(dto.Scope);
+        if (!new[] { "global", "orgunit", "department", "employeegroup", "employee" }.Contains(scope))
+            errors.Add(new RuleFieldError("scope", "A scope értéke Global, OrgUnit, EmployeeGroup vagy Employee lehet."));
+        else if (scope != "global" && (dto.ScopeRefId is null || dto.ScopeRefId == Guid.Empty))
+            errors.Add(new RuleFieldError("scopeRefId", "A kiválasztott scope-hoz célazonosító szükséges."));
+        if (dto.Weight < 0)
+            errors.Add(new RuleFieldError("weight", "A súly nem lehet negatív."));
+
+        if (errors.Count > 0)
+            throw new RuleInputValidationException(errors);
+        return definition!;
     }
+
+    private static string NormalizeScope(string? scope) =>
+        string.Concat(scope?.Where(char.IsLetterOrDigit) ?? []).ToLowerInvariant();
+
+    private static string CanonicalScope(string scope) =>
+        NormalizeScope(scope) switch
+        {
+            "global" => "Global",
+            "orgunit" or "department" => "OrgUnit",
+            "employeegroup" => "EmployeeGroup",
+            "employee" => "Employee",
+            _ => scope
+        };
+}
+
+public sealed class RuleInputValidationException(IReadOnlyList<RuleFieldError> errors)
+    : Exception("The rule input is invalid.")
+{
+    public IReadOnlyList<RuleFieldError> Errors { get; } = errors;
 }

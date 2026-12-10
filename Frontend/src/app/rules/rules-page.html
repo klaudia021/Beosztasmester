@@ -1,0 +1,142 @@
+<header class="page-header">
+    <h1>Rules</h1>
+    <a class="btn btn-ghost" routerLink="/roster">Back to roster</a>
+</header>
+
+@if (error()) {
+<p class="alert alert-error">{{ error() }}</p>
+}
+
+@if (loading()) {
+<p class="muted">Loading rule catalog…</p>
+} @else {
+<section class="card">
+    <h2>Create a rule</h2>
+    <form class="form rule-form" [formGroup]="form" (ngSubmit)="save()">
+        <div class="field">
+            <label for="departmentId">Organizational unit</label>
+            <select id="departmentId" [value]="form.controls.departmentId.value"
+                (change)="changeDepartment($any($event.target).value)">
+                @for (unit of orgUnits(); track unit.value) {
+                <option [value]="unit.value">{{ unit.label }}</option>
+                }
+            </select>
+        </div>
+        <div class="field">
+            <label for="typeCode">Rule type</label>
+            <select id="typeCode" [value]="form.controls.typeCode.value"
+                (change)="selectType($any($event.target).value)">
+                @for (type of types(); track type.key) {
+                <option [value]="type.key">{{ type.code }} · {{ type.name }}</option>
+                }
+            </select>
+            @if (fieldErrors()['typeCode']; as message) {
+            <p class="field-error">{{ message }}</p>
+            }
+        </div>
+
+        @if (selectedType(); as type) {
+        <p class="description">{{ descriptionPreview() }}</p>
+        <fieldset formGroupName="parameters">
+            <legend>Parameters</legend>
+            @for (field of parameterFields(); track field[0]) {
+            <div class="field">
+                <label [for]="'param-' + field[0]">
+                    {{ field[1].title || field[0] }}
+                    @if (isRequiredParameter(field[0])) { <span class="required">*</span> }
+                </label>
+                @if (field[1].enum; as values) {
+                <select [id]="'param-' + field[0]" [formControlName]="field[0]">
+                    @for (value of values; track value) {
+                    <option [value]="value">{{ value }}</option>
+                    }
+                </select>
+                } @else if (field[1].type === 'boolean') {
+                <input type="checkbox" [id]="'param-' + field[0]" [formControlName]="field[0]" />
+                } @else {
+                <input [id]="'param-' + field[0]"
+                    [type]="field[1].type === 'integer' || field[1].type === 'number' ? 'number' : 'text'"
+                    [attr.step]="field[1].type === 'integer' ? 1 : null"
+                    [attr.min]="field[1].minimum ?? null" [attr.max]="field[1].maximum ?? null"
+                    [formControlName]="field[0]" />
+                }
+                @if (fieldErrors()['parameters.' + field[0]]; as message) {
+                <p class="field-error">{{ message }}</p>
+                }
+            </div>
+            }
+        </fieldset>
+
+        <div class="field">
+            <label for="scope">Scope</label>
+            <select id="scope" [value]="form.controls.scope.value"
+                (change)="changeScope($any($event.target).value)">
+                <option value="Global">Global</option>
+                <option value="OrgUnit">Organizational unit</option>
+                <option value="EmployeeGroup">Employee group</option>
+                <option value="Employee">Single employee</option>
+            </select>
+            @if (fieldErrors()['scope']; as message) {
+            <p class="field-error">{{ message }}</p>
+            }
+        </div>
+        @if (form.controls.scope.value !== 'Global') {
+        <div class="field">
+            <label for="scopeRefId">Scope target ID</label>
+            <input id="scopeRefId" formControlName="scopeRefId" />
+            @if (fieldErrors()['scopeRefId']; as message) {
+            <p class="field-error">{{ message }}</p>
+            }
+        </div>
+        }
+        <div class="field">
+            <label class="checkbox">
+                <input type="checkbox" formControlName="isHard" />
+                Hard rule
+            </label>
+            @if (fieldErrors()['isHard']; as message) {
+            <p class="field-error">{{ message }}</p>
+            }
+        </div>
+        @if (!form.controls.isHard.value) {
+        <div class="field">
+            <label for="weight">Soft-rule weight</label>
+            <input id="weight" type="number" min="0" formControlName="weight" />
+            @if (fieldErrors()['weight']; as message) {
+            <p class="field-error">{{ message }}</p>
+            }
+        </div>
+        }
+        <div class="actions">
+            <button type="submit" class="btn btn-primary" [disabled]="saving()">Create rule</button>
+        </div>
+        }
+    </form>
+</section>
+
+<section class="card table-wrap">
+    <h2>Configured rules</h2>
+    @if (rules().length) {
+    <table class="table">
+        <thead>
+            <tr><th>Rule</th><th>Scope</th><th>Severity</th><th>Parameters</th><th>Status</th></tr>
+        </thead>
+        <tbody>
+            @for (rule of rules(); track rule.id) {
+            <tr>
+                <td>{{ rule.typeCode }}</td>
+                <td>{{ rule.scope }}</td>
+                <td>{{ rule.isHard ? 'Hard' : 'Soft' }}{{ rule.isHard ? '' : ' · weight ' + rule.weight }}</td>
+                <td><code>{{ rule.parametersJson }}</code></td>
+                <td><button type="button" class="btn btn-small" (click)="toggle(rule)">
+                    {{ rule.isActive ? 'Disable' : 'Enable' }}
+                </button></td>
+            </tr>
+            }
+        </tbody>
+    </table>
+    } @else {
+    <p class="muted">No rules have been configured for this organizational unit.</p>
+    }
+</section>
+}
