@@ -6,7 +6,7 @@ using Microsoft.EntityFrameworkCore;
 
 namespace Beosztasmester;
 
-public class Program
+public partial class Program
 {
     public static async Task Main(string[] args)
     {
@@ -54,6 +54,12 @@ public class Program
             await using var scope = app.Services.CreateAsyncScope();
             var dataContext = scope.ServiceProvider.GetRequiredService<DataContext>();
             await DatabaseSeeder.SeedAsync(dataContext);
+        }
+
+        await using (var scope = app.Services.CreateAsyncScope())
+        {
+            var horizonsService = scope.ServiceProvider.GetRequiredService<IHorizonsService>();
+            await horizonsService.RecoverInterruptedRunsAsync(CancellationToken.None);
         }
 
         app.UseExceptionHandler();

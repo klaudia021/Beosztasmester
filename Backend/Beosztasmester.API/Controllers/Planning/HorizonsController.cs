@@ -50,9 +50,15 @@ public class HorizonsController : ControllerBase
     /// POST /api/horizons/{id}/solve — Solver indítása (202 Accepted)
     /// </summary>
     [HttpPost("{id:guid}/solve")]
-    public async Task<ActionResult<StartSolveResponseDto>> StartSolve(Guid id, CancellationToken cancellationToken)
+    public async Task<ActionResult<StartSolveResponseDto>> StartSolve(
+        Guid id,
+        [FromBody] StartSolveRequestDto? request,
+        CancellationToken cancellationToken)
     {
-        var result = await _horizonsService.StartSolveAsync(id, cancellationToken);
+        var result = await _horizonsService.StartSolveAsync(
+            id,
+            request ?? new StartSolveRequestDto(),
+            cancellationToken);
         if (result == null)
         {
             return NotFound(new { error = $"Entity not found with id '{id}' - StartSolve function" });
@@ -75,6 +81,25 @@ public class HorizonsController : ControllerBase
             {
                 error = $"Solver run process not found with runId '{runId}' - GetStatus function"
             });
+        }
+
+        return Ok(result);
+    }
+
+    [HttpDelete("~/api/solver-runs/{runId:guid}")]
+    public async Task<ActionResult<SolverStatusResponseDto>> CancelRun(
+        Guid runId,
+        CancellationToken cancellationToken)
+    {
+        var result = await _horizonsService.CancelSolveAsync(runId, cancellationToken);
+        if (result is null)
+        {
+            return NotFound(new { error = $"Solver run '{runId}' was not found." });
+        }
+
+        if (result.Status == "FAILED")
+        {
+            return StatusCode(StatusCodes.Status502BadGateway, new { error = result.Error });
         }
 
         return Ok(result);

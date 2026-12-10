@@ -8,7 +8,9 @@ public class RosterVersionDto
     public string Status { get; set; } = "Draft"; // Draft, Pending, Published, Archived
     public DateTime CreatedAt { get; set; }
     public string CreatedBy { get; set; } = string.Empty;
-    public int? ObjectiveValue { get; set; }
+    public double? ObjectiveValue { get; set; }
+    public string Source { get; set; } = string.Empty;
+    public string? SolutionMetadataJson { get; set; }
     public List<AssignmentDto> Assignments { get; set; } = new();
 }
 

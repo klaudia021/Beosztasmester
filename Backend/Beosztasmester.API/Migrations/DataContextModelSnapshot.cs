@@ -396,6 +396,12 @@ namespace Beosztasmester.Migrations
                     b.Property<string>("SolutionMetadataJson")
                         .HasColumnType("jsonb");
 
+                    b.Property<string>("Source")
+                        .IsRequired()
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("text")
+                        .HasDefaultValue("manual");
+
                     b.Property<string>("Status")
                         .IsRequired()
                         .HasColumnType("text");
@@ -498,17 +504,42 @@ namespace Beosztasmester.Migrations
                         .HasColumnType("uuid")
                         .HasDefaultValueSql("gen_random_uuid()");
 
+                    b.Property<double?>("BestObjective")
+                        .HasColumnType("double precision");
+
                     b.Property<DateTime?>("DeletedAtUtc")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<string>("ErrorMessage")
+                        .HasColumnType("text");
+
+                    b.Property<DateTime?>("FinishedAt")
                         .HasColumnType("timestamp with time zone");
 
                     b.Property<Guid>("HorizonId")
                         .HasColumnType("uuid");
 
+                    b.Property<double?>("LowerBound")
+                        .HasColumnType("double precision");
+
+                    b.Property<Guid?>("RosterVersionId")
+                        .HasColumnType("uuid");
+
+                    b.Property<DateTime?>("StartedAt")
+                        .HasColumnType("timestamp with time zone");
+
                     b.Property<string>("Status")
                         .IsRequired()
                         .HasColumnType("text");
 
+                    b.Property<int>("TimeLimitSec")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("integer")
+                        .HasDefaultValue(300);
+
                     b.HasKey("Id");
+
+                    b.HasIndex("RosterVersionId");
 
                     b.ToTable("SolverRuns");
                 });
@@ -722,6 +753,15 @@ namespace Beosztasmester.Migrations
                         .IsRequired();
 
                     b.Navigation("Department");
+                });
+
+            modelBuilder.Entity("Beosztasmester.Models.Data.SolverRun", b =>
+                {
+                    b.HasOne("Beosztasmester.Models.Data.RosterVersion", "RosterVersion")
+                        .WithMany()
+                        .HasForeignKey("RosterVersionId");
+
+                    b.Navigation("RosterVersion");
                 });
 
             modelBuilder.Entity("Beosztasmester.Models.Data.Unavailability", b =>

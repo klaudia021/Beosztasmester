@@ -27,9 +27,18 @@ export interface HorizonFilters {
 }
 
 interface StatusResponse {
-  status: 'QUEUED' | 'RUNNING' | 'DONE' | 'FAILED';
+  status: 'QUEUED' | 'RUNNING' | 'DONE' | 'FEASIBLE_TIMEOUT' | 'INFEASIBLE' | 'CANCELLED' | 'FAILED';
   roster?: Assignment[];
+  rosterVersionId?: string | null;
 }
+
+const terminalStatuses = new Set<StatusResponse['status']>([
+  'DONE',
+  'FEASIBLE_TIMEOUT',
+  'INFEASIBLE',
+  'CANCELLED',
+  'FAILED'
+]);
 
 @Injectable({ providedIn: 'root' })
 export class RosterService {
@@ -84,13 +93,13 @@ export class RosterService {
         switchMap(() =>
           this.http.get<StatusResponse>(`${environment.apiUrl}/api/solver-runs/${runId}`)
         ),
-        takeWhile(response => response.status !== 'DONE' && response.status !== 'FAILED', true)
+        takeWhile(response => !terminalStatuses.has(response.status), true)
       )
       .subscribe({
         next: response => {
           console.log('Poll response:', response.status);
           this.status.set(response.status);
-          if (response.status === 'DONE') {
+          if (response.rosterVersionId) {
             console.log('Roster received.');
             this.roster.set(response.roster ?? null);
           }

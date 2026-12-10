@@ -29,6 +29,14 @@ class SolverRunStateMachine:
 
         self._state = SolverRunState.CANCELLED
 
+    def cancel_before_start(self) -> None:
+        if self._state is not SolverRunState.ACCEPTED:
+            raise InvalidStateTransitionError(
+                f"Cannot cancel Solver run from state {self._state}"
+            )
+
+        self._state = SolverRunState.CANCELLED
+
     def complete(self) -> None:
         if self._state is not SolverRunState.RUNNING:
             raise InvalidStateTransitionError(

@@ -22,6 +22,29 @@ def test_result_unknown_run_returns_404() -> None:
     assert response.json()["detail"] == "Solver run not found"
 
 
+def test_delete_cancels_accepted_run() -> None:
+    with TestClient(app) as client:
+        runner: SolverRunner = app.state.runner
+        run_id = runner.submit(
+            horizon_id="H-CANCEL",
+            engine_type="dummy",
+            instance_id="M-CANCEL",
+        )
+
+        response = client.delete(f"/solver-runs/{run_id}")
+        status_response = client.get(f"/solver-runs/{run_id}")
+
+    assert response.status_code == 204
+    assert status_response.json()["status"] == "cancelled"
+
+
+def test_delete_unknown_run_returns_404() -> None:
+    with TestClient(app) as client:
+        response = client.delete("/solver-runs/unknown")
+
+    assert response.status_code == 404
+
+
 def test_result_accepted_run_has_no_result() -> None:
     """An admitted but not yet scheduled run has no result.
 

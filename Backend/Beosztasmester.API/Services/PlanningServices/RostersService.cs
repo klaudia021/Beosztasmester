@@ -29,6 +29,9 @@ public class RostersService: IRostersService
     {
         var version = await _dataContext.RosterVersions
             .Include(v => v.Assignments)
+                .ThenInclude(assignment => assignment.Employee)
+            .Include(v => v.Assignments)
+                .ThenInclude(assignment => assignment.ShiftType)
             .FirstOrDefaultAsync(v => v.Id == versionId);
 
         if (version == null) return null;
@@ -41,14 +44,20 @@ public class RostersService: IRostersService
             Status = version.Status,
             CreatedAt = version.CreatedDate,
             CreatedBy = version.CreatedBy,
+            ObjectiveValue = version.ObjectiveValue,
+            Source = version.Source,
+            SolutionMetadataJson = version.SolutionMetadataJson,
             Assignments = version.Assignments.Select(a => new AssignmentDto
             {
                 Id = a.Id,
                 RosterVersionId = a.RosterVersionId,
                 EmployeeId = a.EmployeeId,
+                EmployeeName = a.Employee.Name,
                 Date = a.Date,
                 ShiftTypeId = a.ShiftTypeId,
-                IsLocked = a.IsLocked
+                ShiftTypeCode = a.ShiftType.Code,
+                IsLocked = a.IsLocked,
+                Source = a.Source
             }).ToList()
         };
     }
@@ -72,7 +81,10 @@ public class RostersService: IRostersService
             VersionNumber = v.VersionNumber,
             Status = v.Status,
             CreatedAt = v.CreatedDate,
-            CreatedBy = v.CreatedBy
+            CreatedBy = v.CreatedBy,
+            ObjectiveValue = v.ObjectiveValue,
+            Source = v.Source,
+            SolutionMetadataJson = v.SolutionMetadataJson
         });
     }
 
@@ -104,6 +116,7 @@ public class RostersService: IRostersService
             Status = newVersion.Status,
             CreatedAt = newVersion.CreatedDate,
             CreatedBy = newVersion.CreatedBy,
+            Source = newVersion.Source,
             Assignments = new List<AssignmentDto>()
         };
     }

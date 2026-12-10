@@ -32,6 +32,14 @@ public class DataContext : DbContext
             .HasIndex(competency => competency.Code)
             .IsUnique();
 
+        modelBuilder.Entity<SolverRun>()
+            .Property(run => run.TimeLimitSec)
+            .HasDefaultValue(300);
+
+        modelBuilder.Entity<RosterVersion>()
+            .Property(version => version.Source)
+            .HasDefaultValue("manual");
+
         foreach (var entityType in modelBuilder.Model.GetEntityTypes())
         {
             if (typeof(ISoftDeletable).IsAssignableFrom(entityType.ClrType))

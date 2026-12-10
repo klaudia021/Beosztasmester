@@ -96,6 +96,19 @@ class SolverRunner:
 
             return self._make_snapshot(run_id)
 
+    def cancel(self, run_id: str) -> SolverRunSnapshot | None:
+        with self._lock:
+            run = self._runs.get(run_id)
+            if run is None:
+                return None
+
+            if run.state is SolverRunState.ACCEPTED:
+                run.cancel_before_start()
+            elif run.state not in TERMINAL_STATES:
+                run.cancel()
+
+            return self._make_snapshot(run_id)
+
     def get_run_with_result(
         self,
         run_id: str,
@@ -141,18 +154,22 @@ class SolverRunner:
         engine: Callable[[], list[dict[str, str]]],
     ) -> None:
         with self._lock:
+            if self._runs[run_id].state is not SolverRunState.ACCEPTED:
+                return
             self._runs[run_id].start()
 
         try:
             result = engine()
         except Exception:
             with self._lock:
-                self._runs[run_id].fail()
+                if self._runs[run_id].state is SolverRunState.RUNNING:
+                    self._runs[run_id].fail()
             return
 
         with self._lock:
             self._results[run_id] = deepcopy(result)
-            self._runs[run_id].complete()
+            if self._runs[run_id].state is SolverRunState.RUNNING:
+                self._runs[run_id].complete()
 
     def close(self) -> None:
         self._executor.shutdown(wait=True)

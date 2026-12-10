@@ -38,6 +38,14 @@ public class SolverStatusResponseDto
     public string Status { get; set; } = string.Empty; // "RUNNING", "DONE", "FAILED"
     public Guid? HorizonId { get; set; }
     public List<RosterItemDto>? Roster { get; set; }
+    public double ElapsedSec { get; set; }
+    public double? BestObjective { get; set; }
+    public double? LowerBound { get; set; }
+    public double? GapPercent { get; set; }
+    public Guid? RosterVersionId { get; set; }
+    public string Quality { get; set; } = "NONE";
+    public bool IsDemo { get; set; }
+    public string? Error { get; set; }
 }
 
 public class StartSolveResponseDto

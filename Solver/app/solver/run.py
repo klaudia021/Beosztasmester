@@ -47,6 +47,9 @@ class SolverRun:
     def cancel(self) -> None:
         self._finish(self._state_machine.cancel)
 
+    def cancel_before_start(self) -> None:
+        self._finish(self._state_machine.cancel_before_start)
+
     def time_limit_reached(self) -> None:
         self._finish(self._state_machine.time_limit_reached)
 
