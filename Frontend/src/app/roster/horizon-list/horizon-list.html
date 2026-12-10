@@ -86,6 +86,13 @@
                     <app-job-trigger
                         [horizonId]="horizon.id"
                         [disabled]="!canGenerate(horizon)" />
+                    <button
+                        class="btn btn-small"
+                        type="button"
+                        [disabled]="runBusy()"
+                        (click)="viewRosters(horizon)">
+                        View versions
+                    </button>
                     <button class="btn btn-small btn-danger-outline" type="button" (click)="openDeleteDialog(horizon)">
                         Delete
                     </button>

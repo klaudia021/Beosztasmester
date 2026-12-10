@@ -1,6 +1,219 @@
-@Beosztásmester_HostAddress = http://localhost:5288
+@baseUrl = http://localhost:8080
+@orgUnitId = d0000000-0000-4000-8000-000000000001
+@employeeId = a0000000-0000-4000-8000-000000000001
+@competencyId = c0000000-0000-4000-8000-000000000001
+@shiftTypeId = 00000000-0000-0000-0000-000000000001
+@unavailabilityId = 00000000-0000-0000-0000-000000000002
+@horizonId = 00000000-0000-0000-0000-000000000003
+@runId = 00000000-0000-0000-0000-000000000004
 
-GET {{Beosztásmester_HostAddress}}/weatherforecast/
+### Org units
+GET {{baseUrl}}/api/org-units
 Accept: application/json
 
 ###
+GET {{baseUrl}}/api/org-units/{{orgUnitId}}
+
+###
+POST {{baseUrl}}/api/org-units
+Content-Type: application/json
+
+{
+  "name": "Operations",
+  "parentId": null
+}
+
+###
+PUT {{baseUrl}}/api/org-units/{{orgUnitId}}
+Content-Type: application/json
+
+{
+  "name": "Operations",
+  "parentId": null
+}
+
+###
+DELETE {{baseUrl}}/api/org-units/{{orgUnitId}}
+
+### Competencies
+GET {{baseUrl}}/api/competencies
+Accept: application/json
+
+###
+GET {{baseUrl}}/api/competencies/{{competencyId}}
+
+###
+POST {{baseUrl}}/api/competencies
+Content-Type: application/json
+
+{
+  "code": "SUPERVISOR",
+  "name": "Shift supervisor"
+}
+
+###
+PUT {{baseUrl}}/api/competencies/{{competencyId}}
+Content-Type: application/json
+
+{
+  "code": "SENIOR",
+  "name": "Senior"
+}
+
+###
+DELETE {{baseUrl}}/api/competencies/{{competencyId}}
+
+### Employees
+GET {{baseUrl}}/api/employees
+Accept: application/json
+
+###
+GET {{baseUrl}}/api/employees/{{employeeId}}
+
+###
+POST {{baseUrl}}/api/employees
+Content-Type: application/json
+
+{
+  "name": "Example Employee",
+  "orgUnitId": "{{orgUnitId}}",
+  "status": "ACTIVE",
+  "contractHoursPerWeek": 40,
+  "startDate": "2026-03-01",
+  "endDate": null,
+  "competencyIds": ["{{competencyId}}"]
+}
+
+###
+PUT {{baseUrl}}/api/employees/{{employeeId}}
+Content-Type: application/json
+
+{
+  "name": "Example Employee",
+  "orgUnitId": "{{orgUnitId}}",
+  "status": "ACTIVE",
+  "contractHoursPerWeek": 40,
+  "startDate": "2026-03-01",
+  "endDate": null,
+  "competencyIds": ["{{competencyId}}"]
+}
+
+###
+DELETE {{baseUrl}}/api/employees/{{employeeId}}
+
+### Shift types
+GET {{baseUrl}}/api/shift-types
+Accept: application/json
+
+###
+GET {{baseUrl}}/api/shift-types/{{shiftTypeId}}
+
+###
+POST {{baseUrl}}/api/shift-types
+Content-Type: application/json
+
+{
+  "orgUnitId": "{{orgUnitId}}",
+  "code": "D",
+  "start": "08:00",
+  "end": "16:00",
+  "durationMin": 480,
+  "night": false
+}
+
+###
+PUT {{baseUrl}}/api/shift-types/{{shiftTypeId}}
+Content-Type: application/json
+
+{
+  "orgUnitId": "{{orgUnitId}}",
+  "code": "D",
+  "start": "08:00",
+  "end": "16:00",
+  "durationMin": 480,
+  "night": false
+}
+
+###
+DELETE {{baseUrl}}/api/shift-types/{{shiftTypeId}}
+
+### Unavailabilities
+GET {{baseUrl}}/api/unavailabilities
+Accept: application/json
+
+###
+GET {{baseUrl}}/api/unavailabilities/{{unavailabilityId}}
+
+###
+POST {{baseUrl}}/api/unavailabilities
+Content-Type: application/json
+
+{
+  "employeeId": "{{employeeId}}",
+  "type": "VACATION",
+  "start": "2026-03-01",
+  "end": "2026-03-03",
+  "reason": null
+}
+
+###
+PUT {{baseUrl}}/api/unavailabilities/{{unavailabilityId}}
+Content-Type: application/json
+
+{
+  "employeeId": "{{employeeId}}",
+  "type": "SICK",
+  "start": "2026-03-01",
+  "end": "2026-03-03",
+  "reason": "Updated"
+}
+
+###
+DELETE {{baseUrl}}/api/unavailabilities/{{unavailabilityId}}
+
+### Horizons and solver runs
+GET {{baseUrl}}/api/horizons
+Accept: application/json
+
+###
+GET {{baseUrl}}/api/horizons?startDate=2026-03-15&endDate=2026-03-15&status=ACTIVE
+Accept: application/json
+
+###
+GET {{baseUrl}}/api/horizons/{{horizonId}}
+
+###
+POST {{baseUrl}}/api/horizons
+Content-Type: application/json
+
+{
+  "orgUnitId": "{{orgUnitId}}",
+  "start": "2026-03-01",
+  "end": "2026-03-28"
+}
+
+###
+POST {{baseUrl}}/api/horizons/{{horizonId}}/solve
+Content-Type: application/json
+
+{}
+
+###
+GET {{baseUrl}}/api/solver-runs/{{runId}}
+
+### Frontend traffic log ingestion
+POST {{baseUrl}}/api/traffic-logs/frontend
+Content-Type: application/json
+
+{
+  "timestamp": "2026-12-09T20:00:00+01:00",
+  "method": "GET",
+  "url": "/api/horizons?status=ACTIVE",
+  "query": {
+    "status": ["ACTIVE"]
+  },
+  "requestBody": null,
+  "responseStatus": 200,
+  "responseBody": [],
+  "error": null
+}

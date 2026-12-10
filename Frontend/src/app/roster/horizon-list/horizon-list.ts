@@ -23,6 +23,7 @@ export class HorizonList {
   readonly loading = signal(true);
   readonly error = signal<string | null>(null);
   readonly status = this.rosterService.status;
+  readonly runBusy = this.rosterService.isBusy;
   readonly pendingDelete = signal<HorizonSummary | null>(null);
   readonly deleting = signal(false);
   readonly deleteError = signal<string | null>(null);
@@ -124,6 +125,10 @@ export class HorizonList {
     return horizon.status !== 'CLOSED' &&
       horizon.status !== 'ARCHIVED' &&
       !horizon.hasActiveSolverRun;
+  }
+
+  viewRosters(horizon: HorizonSummary): void {
+    this.rosterService.showHorizonVersions(horizon.id);
   }
 
   openDeleteDialog(horizon: HorizonSummary): void {

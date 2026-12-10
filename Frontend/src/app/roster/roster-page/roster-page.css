@@ -1,0 +1,16 @@
+.version-selector {
+    display: grid;
+    gap: var(--space-3);
+}
+
+.version-selector .field {
+    max-width: 720px;
+}
+
+.version-selector p {
+    margin: 0;
+}
+
+.infeasibility-panel h2 {
+    margin-top: 0;
+}
