@@ -1,18 +1,50 @@
-def get_dummy_assignments() -> list[dict[str, str]]:
-    """Return a fresh, deterministic demo roster in assignment JSON format.
+from collections.abc import Sequence
+from datetime import date, timedelta
 
-    Uses the mock backend's five employees, seven dates and four shift codes.
-    This fixed fixture does not solve or validate the supplied problem instance.
+
+def get_dummy_assignments(
+    employee_ids: Sequence[str] | None = None,
+    start_date: date | None = None,
+    end_date: date | None = None,
+    shift_types: Sequence[str] | None = None,
+) -> list[dict[str, str]]:
+    """Return a deterministic demo roster using the supplied horizon context.
+
+    No arguments retains the original fixture for local solver tests.
     """
-    employees = ("a0000000-0000-4000-8000-000000000001", "a0000000-0000-4000-8000-000000000002", "a0000000-0000-4000-8000-000000000003", "a0000000-0000-4000-8000-000000000004", "a0000000-0000-4000-8000-000000000005")
-    shift_types = ("D", "A", "N", "OFF")
+    if (
+        employee_ids is None
+        and start_date is None
+        and end_date is None
+        and shift_types is None
+    ):
+        employee_ids = (
+            "a0000000-0000-4000-8000-000000000001",
+            "a0000000-0000-4000-8000-000000000002",
+            "a0000000-0000-4000-8000-000000000003",
+            "a0000000-0000-4000-8000-000000000004",
+            "a0000000-0000-4000-8000-000000000005",
+        )
+        start_date = date(2026, 3, 1)
+        end_date = date(2026, 3, 7)
+        shift_types = ("D", "A", "N", "OFF")
 
+    if (
+        not employee_ids
+        or start_date is None
+        or end_date is None
+        or not shift_types
+        or start_date > end_date
+    ):
+        return []
+
+    day_count = (end_date - start_date).days + 1
     return [
         {
             "employeeId": employee_id,
-            "date": f"2026-03-{day:02d}",
-            "shiftType": shift_types[(employee_index + day - 1) % 4],
+            "date": (start_date + timedelta(days=day_offset)).isoformat(),
+            "shiftType": shift_types[(employee_index + day_offset) % len(shift_types)],
         }
-        for employee_index, employee_id in enumerate(employees)
-        for day in range(1, 8)
+        for employee_index, employee_id in enumerate(employee_ids)
+        for day_offset in range(day_count)
     ]

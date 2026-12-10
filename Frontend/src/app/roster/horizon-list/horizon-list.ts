@@ -68,6 +68,10 @@ export class HorizonList {
       }),
       takeUntilDestroyed()
     ).subscribe(horizons => this.horizons.set(horizons));
+
+    this.rosterService.horizonListRefresh$
+      .pipe(takeUntilDestroyed())
+      .subscribe(() => this.refreshHorizons());
   }
 
   durationLabel(horizon: HorizonSummary): string {

@@ -3,6 +3,10 @@
     gap: var(--space-3);
 }
 
+#roster-versions {
+    scroll-margin-top: var(--space-5);
+}
+
 .version-selector .field {
     max-width: 720px;
 }

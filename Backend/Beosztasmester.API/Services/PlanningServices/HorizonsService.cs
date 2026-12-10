@@ -210,12 +210,38 @@ public class HorizonsService : IHorizonsService
         int timeLimitSeconds,
         CancellationToken cancellationToken)
     {
+        var horizon = await _dataContext.Horizons
+            .AsNoTracking()
+            .Where(item => item.Id == horizonId)
+            .Select(item => new { item.DepartmentId, item.StartDate, item.EndDate })
+            .FirstOrDefaultAsync(cancellationToken)
+            ?? throw new InvalidDataException("The horizon no longer exists.");
+        var employeeIds = await _dataContext.Employees
+            .Where(employee =>
+                employee.DepartmentId == horizon.DepartmentId &&
+                employee.Status.ToUpper() == "ACTIVE")
+            .Select(employee => employee.Id)
+            .ToArrayAsync(cancellationToken);
+        var shiftTypes = await _dataContext.ShiftTypes
+            .Where(shift => shift.DepartmentId == horizon.DepartmentId)
+            .Select(shift => shift.Code)
+            .ToArrayAsync(cancellationToken);
+
         var payload = new
         {
             horizonId,
             engineType = "dummy",
             timeLimitSec = timeLimitSeconds,
-            instance = new { instanceId = runId }
+            instance = new
+            {
+                instanceId = runId,
+                employeeIds = employeeIds.Select(id => id.ToString()).ToArray(),
+                startDate = DateOnly.FromDateTime(horizon.StartDate)
+                    .ToString("yyyy-MM-dd", CultureInfo.InvariantCulture),
+                endDate = DateOnly.FromDateTime(horizon.EndDate)
+                    .ToString("yyyy-MM-dd", CultureInfo.InvariantCulture),
+                shiftTypes
+            }
         };
 
         using var response = await _httpClient.PostAsJsonAsync("/solve", payload, cancellationToken);

@@ -35,7 +35,7 @@ def solve(payload: SolveRequest, request: Request) -> dict[str, str]:
     runner: SolverRunner = request.app.state.runner
 
     try:
-        engine = select_engine(payload.engineType)
+        engine = select_engine(payload.engineType, payload.instance)
     except UnsupportedEngineTypeError as exc:
         raise HTTPException(
             status_code=422,

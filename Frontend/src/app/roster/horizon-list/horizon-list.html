@@ -72,6 +72,7 @@
                 <td>{{ horizon.orgUnitName }}</td>
                 <td><span class="badge">{{ horizon.status }}</span></td>
                 <td>
+                    <div class="horizon-warnings">
                     @if (horizon.hasDraftRoster) {
                     <p class="alert alert-error">Generating may overwrite an existing draft roster.</p>
                     }
@@ -81,8 +82,10 @@
                     @if (horizon.status === 'CLOSED' || horizon.status === 'ARCHIVED') {
                     <p class="muted">This horizon is not available for generation.</p>
                     }
+                    </div>
                 </td>
                 <td class="actions-col">
+                    <div class="horizon-actions">
                     <app-job-trigger
                         [horizonId]="horizon.id"
                         [disabled]="!canGenerate(horizon)" />
@@ -96,6 +99,7 @@
                     <button class="btn btn-small btn-danger-outline" type="button" (click)="openDeleteDialog(horizon)">
                         Delete
                     </button>
+                    </div>
                 </td>
             </tr>
             }

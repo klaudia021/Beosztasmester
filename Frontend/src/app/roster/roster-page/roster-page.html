@@ -3,16 +3,17 @@
 </header>
 
 <section class="card">
-    <app-run-panel />
-</section>
-
-<section class="card">
     <app-horizon-list />
 </section>
 
-@if (rosterService.activeHorizonId()) {
 <section class="card">
+    <app-run-panel />
+</section>
+
+@if (rosterService.activeHorizonId()) {
+<section class="card" id="roster-versions" #rosterVersions>
     <div class="version-selector">
+        <h2>Roster versions</h2>
         <div class="field">
             <label for="roster-version">Roster version</label>
             <select

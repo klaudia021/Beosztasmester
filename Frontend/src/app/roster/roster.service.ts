@@ -40,7 +40,11 @@ export class RosterService {
   private readonly solverRunService = inject(SolverRunService);
   private readonly destroyRef = inject(DestroyRef);
   private pollStop$?: Subject<void>;
+  private readonly horizonListRefreshSubject = new Subject<void>();
+  private readonly scrollToVersionsSubject = new Subject<void>();
 
+  readonly horizonListRefresh$ = this.horizonListRefreshSubject.asObservable();
+  readonly scrollToVersions$ = this.scrollToVersionsSubject.asObservable();
   readonly status = signal<SolverRunStatusCode | 'idle'>('idle');
   readonly latestRun = signal<SolverRunStatus | null>(null);
   readonly activeRunId = signal<string | null>(null);
@@ -99,6 +103,7 @@ export class RosterService {
       .subscribe({
         next: response => {
           this.activeRunId.set(response.runId);
+          this.horizonListRefreshSubject.next();
           this.startPolling(response.runId);
         },
         error: error => this.failRun(this.errorMessage(error))
@@ -143,6 +148,7 @@ export class RosterService {
     this.selectedRosterVersionId.set(null);
     this.selectedRosterVersion.set(null);
     this.refreshVersions(true);
+    this.scrollToVersionsSubject.next();
   }
 
   selectRosterVersion(versionId: string): void {
@@ -192,6 +198,10 @@ export class RosterService {
     this.isDemo.set(response.isDemo);
     this.runError.set(response.status === 'FAILED' ? response.error : null);
 
+    if (response.status !== 'QUEUED' && response.status !== 'RUNNING') {
+      this.horizonListRefreshSubject.next();
+    }
+
     if (response.bestObjective !== null && Number.isFinite(response.bestObjective)) {
       this.objectiveHistory.update(history => [
         ...history,
@@ -203,6 +213,7 @@ export class RosterService {
       this.selectedRosterVersionId.set(response.rosterVersionId);
       this.selectRosterVersion(response.rosterVersionId);
       this.refreshVersions(false);
+      this.scrollToVersionsSubject.next();
     }
   }
 
