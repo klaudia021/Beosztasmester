@@ -1,5 +1,6 @@
 using Beosztasmester.Models.DTOs;
 using Beosztasmester.Services;
+using Beosztasmester.Services.RuleCatalog;
 using Microsoft.AspNetCore.Mvc;
 
 namespace Beosztasmester.Controllers.Admin
@@ -9,22 +10,29 @@ namespace Beosztasmester.Controllers.Admin
     public class RulesController : ControllerBase
     {
         private readonly IRulesService _rulesService;
+        private readonly RuleTypeRegistry _ruleTypes;
 
-        public RulesController(IRulesService rulesService)
+        public RulesController(IRulesService rulesService, RuleTypeRegistry ruleTypes)
         {
             _rulesService = rulesService;
+            _ruleTypes = ruleTypes;
         }
 
+        /// <summary>Returns registered rule types, their schemas, defaults, and localized descriptions.</summary>
+        [HttpGet("/api/rule-types")]
+        [ProducesResponseType(typeof(IReadOnlyList<RuleTypeCatalogItem>), StatusCodes.Status200OK)]
+        public ActionResult<IReadOnlyList<RuleTypeCatalogItem>> GetRuleTypes() =>
+            Ok(_ruleTypes.GetCatalog());
 
         /// <summary>
         /// Egy szervezeti egység szabályainak lekérdezése
         /// </summary>
         [HttpGet]
         public async Task<ActionResult<IEnumerable<RuleDto>>> GetRules(
-            [FromQuery] int departmentId,
+            [FromQuery] Guid departmentId,
             [FromQuery] bool? isActiveOnly)
         {
-            if (departmentId == 0)
+            if (departmentId == Guid.Empty)
             {
                 return BadRequest(new { message = "DepartmentId kötelező paraméter!" });
             }
@@ -36,8 +44,8 @@ namespace Beosztasmester.Controllers.Admin
         /// <summary>
         /// Egy konkret szabály lekérdezése ID alapján
         /// </summary>
-        [HttpGet("{id:int}")]
-        public async Task<ActionResult<RuleDto>> GetRule(int id)
+        [HttpGet("{id:guid}")]
+        public async Task<ActionResult<RuleDto>> GetRule(Guid id)
         {
             var rule = await _rulesService.GetRuleByIdAsync(id);
             if (rule == null) return NotFound();
@@ -56,6 +64,10 @@ namespace Beosztasmester.Controllers.Admin
                 var result = await _rulesService.CreateRuleAsync(dto);
                 return CreatedAtAction(nameof(GetRule), new { id = result.Id }, result);
             }
+            catch (RuleInputValidationException ex)
+            {
+                return BadRequest(new { errors = ex.Errors });
+            }
             catch (ArgumentException ex)
             {
                 return BadRequest(new { message = ex.Message });
@@ -65,8 +77,8 @@ namespace Beosztasmester.Controllers.Admin
         /// <summary>
         /// Meglévő szabály módosítása
         /// </summary>
-        [HttpPut("{id:int}")]
-        public async Task<IActionResult> UpdateRule(int id, [FromBody] CreateRuleDto dto)
+        [HttpPut("{id:guid}")]
+        public async Task<IActionResult> UpdateRule(Guid id, [FromBody] CreateRuleDto dto)
         {
             try
             {
@@ -74,6 +86,10 @@ namespace Beosztasmester.Controllers.Admin
                 if (!updated) return NotFound();
 
                 return NoContent();
+            }
+            catch (RuleInputValidationException ex)
+            {
+                return BadRequest(new { errors = ex.Errors });
             }
             catch (ArgumentException ex)
             {
@@ -84,8 +100,8 @@ namespace Beosztasmester.Controllers.Admin
         /// <summary>
         /// Szabály ki- vagy bekapcsolása (Aktiválás / Inaktiválás)
         /// </summary>
-        [HttpPatch("{id:int}/toggle")]
-        public async Task<IActionResult> ToggleRuleStatus(int id, [FromQuery] bool isActive)
+        [HttpPatch("{id:guid}/toggle")]
+        public async Task<IActionResult> ToggleRuleStatus(Guid id, [FromQuery] bool isActive)
         {
             var updated = await _rulesService.ToggleRuleStatusAsync(id, isActive);
             if (!updated) return NotFound();
@@ -96,8 +112,8 @@ namespace Beosztasmester.Controllers.Admin
         /// <summary>
         /// Szabály törlése
         /// </summary>
-        [HttpDelete("{id:int}")]
-        public async Task<IActionResult> DeleteRule(int id)
+        [HttpDelete("{id:guid}")]
+        public async Task<IActionResult> DeleteRule(Guid id)
         {
             var deleted = await _rulesService.DeleteRuleAsync(id);
             if (!deleted) return NotFound();

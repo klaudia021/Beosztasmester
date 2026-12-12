@@ -11,7 +11,10 @@ class DummyRosterTests(unittest.TestCase):
         self.assertEqual(len(assignments), 35)
         self.assertEqual(json.loads(json.dumps(assignments)), assignments)
         expected_pairs = {
-            (f"E{employee:03d}", f"2026-03-{day:02d}")
+            (
+                f"a0000000-0000-4000-8000-{employee:012d}",
+                f"2026-03-{day:02d}",
+            )
             for employee in range(1, 6)
             for day in range(1, 8)
         }
@@ -37,13 +40,47 @@ class DummyRosterTests(unittest.TestCase):
         assignments = get_dummy_assignments()
         self.assertEqual(
             assignments[0],
-            {"employeeId": "E001", "date": "2026-03-01", "shiftType": "D"},
+            {
+                "employeeId": "a0000000-0000-4000-8000-000000000001",
+                "date": "2026-03-01",
+                "shiftType": "D",
+            },
         )
         self.assertEqual(
             assignments[7],
-            {"employeeId": "E002", "date": "2026-03-01", "shiftType": "A"},
+            {
+                "employeeId": "a0000000-0000-4000-8000-000000000002",
+                "date": "2026-03-01",
+                "shiftType": "A",
+            },
         )
         self.assertEqual(
             assignments[-1],
-            {"employeeId": "E005", "date": "2026-03-07", "shiftType": "N"},
+            {
+                "employeeId": "a0000000-0000-4000-8000-000000000005",
+                "date": "2026-03-07",
+                "shiftType": "N",
+            },
         )
+
+    def test_assignments_follow_supplied_horizon_context(self) -> None:
+        employee_ids = ("employee-1", "employee-2")
+        shift_types = ("D", "N")
+        assignments = get_dummy_assignments(
+            employee_ids=employee_ids,
+            start_date=date(2026, 12, 14),
+            end_date=date(2026, 12, 15),
+            shift_types=shift_types,
+        )
+
+        self.assertEqual(len(assignments), 4)
+        self.assertEqual(
+            {(row["employeeId"], row["date"]) for row in assignments},
+            {
+                ("employee-1", "2026-12-14"),
+                ("employee-1", "2026-12-15"),
+                ("employee-2", "2026-12-14"),
+                ("employee-2", "2026-12-15"),
+            },
+        )
+        self.assertTrue(all(row["shiftType"] in shift_types for row in assignments))

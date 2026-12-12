@@ -7,99 +7,134 @@ namespace Beosztasmester.Services;
 
 public interface IUnavailabilitiesService
 {
-    Task<IEnumerable<UnavailabilityDto>> GetUnavailabilitiesAsync(int? employeeId, DateTime? fromDate, DateTime? toDate);
-    Task<UnavailabilityDto?> GetUnavailabilityByIdAsync(int id);
-    Task<UnavailabilityDto> CreateUnavailabilityAsync(CreateUnavailabilityDto dto);
-    Task<bool> DeleteUnavailabilityAsync(int id);
+    Task<IReadOnlyList<UnavailabilityDto>> GetUnavailabilitiesAsync(
+        Guid? employeeId,
+        DateTime? fromDate,
+        DateTime? toDate,
+        CancellationToken cancellationToken);
+    Task<UnavailabilityDto?> GetUnavailabilityByIdAsync(Guid id, CancellationToken cancellationToken);
+    Task<UnavailabilityDto> CreateUnavailabilityAsync(CreateUnavailabilityDto dto, CancellationToken cancellationToken);
+    Task<UnavailabilityDto?> UpdateUnavailabilityAsync(Guid id, CreateUnavailabilityDto dto, CancellationToken cancellationToken);
+    Task<bool> DeleteUnavailabilityAsync(Guid id, CancellationToken cancellationToken);
 }
-public class UnavailabilitiesService : IUnavailabilitiesService
+
+public sealed class UnavailabilitiesService(DataContext dataContext) : IUnavailabilitiesService
 {
-    private readonly DataContext _dataContext;
-
-    public UnavailabilitiesService(DataContext dataContext)
+    public async Task<IReadOnlyList<UnavailabilityDto>> GetUnavailabilitiesAsync(
+        Guid? employeeId,
+        DateTime? fromDate,
+        DateTime? toDate,
+        CancellationToken cancellationToken)
     {
-        _dataContext = dataContext;
-    }
-
-    public async Task<IEnumerable<UnavailabilityDto>> GetUnavailabilitiesAsync(int? employeeId, DateTime? fromDate, DateTime? toDate)
-    {
-        var query = _dataContext.Unavailabilities.AsQueryable();
+        var query = dataContext.Unavailabilities.IgnoreQueryFilters()
+            .AsNoTracking()
+            .Where(item => item.DeletedAtUtc == null)
+            .Include(item => item.Employee).AsQueryable();
 
         if (employeeId.HasValue)
         {
-            query = query.Where(u => u.EmployeeId == employeeId.Value);
+            query = query.Where(item => item.EmployeeId == employeeId.Value);
         }
 
         if (fromDate.HasValue)
         {
-            query = query.Where(u => u.EndDate >= DateTime.SpecifyKind(fromDate.Value, DateTimeKind.Utc));
+            query = query.Where(item => item.EndDate >= DateTime.SpecifyKind(fromDate.Value, DateTimeKind.Utc));
         }
 
         if (toDate.HasValue)
         {
-            query = query.Where(u => u.StartDate <= DateTime.SpecifyKind(toDate.Value, DateTimeKind.Utc));
+            query = query.Where(item => item.StartDate <= DateTime.SpecifyKind(toDate.Value, DateTimeKind.Utc));
         }
 
-        return await query.Select(u => new UnavailabilityDto
-        {
-            Id = u.Id,
-            EmployeeId = u.EmployeeId,
-            Type = u.Type,
-            StartDate = u.StartDate,
-            EndDate = u.EndDate,
-            Reason = u.Reason ?? string.Empty
-        }).ToListAsync();
+        var items = await query.OrderBy(item => item.StartDate).ToListAsync(cancellationToken);
+        return items.Select(ToDto).ToArray();
     }
 
-    public async Task<UnavailabilityDto?> GetUnavailabilityByIdAsync(int id)
+    public async Task<UnavailabilityDto?> GetUnavailabilityByIdAsync(Guid id, CancellationToken cancellationToken)
     {
-        var u = await _dataContext.Unavailabilities.FindAsync(id);
-        if (u == null) return null;
-
-        return new UnavailabilityDto
-        {
-            Id = u.Id,
-            EmployeeId = u.EmployeeId,
-            Type = u.Type,
-            StartDate = u.StartDate,
-            EndDate = u.EndDate,
-            Reason = u.Reason ?? string.Empty
-        };
+        var item = await dataContext.Unavailabilities.IgnoreQueryFilters()
+            .AsNoTracking()
+            .Where(value => value.DeletedAtUtc == null)
+            .Include(value => value.Employee)
+            .FirstOrDefaultAsync(value => value.Id == id, cancellationToken);
+        return item is null ? null : ToDto(item);
     }
 
-    public async Task<UnavailabilityDto> CreateUnavailabilityAsync(CreateUnavailabilityDto dto)
+    public async Task<UnavailabilityDto> CreateUnavailabilityAsync(
+        CreateUnavailabilityDto dto,
+        CancellationToken cancellationToken)
     {
-        var unavailability = new Unavailability
+        await ValidateAsync(dto, cancellationToken);
+        var item = new Unavailability
         {
             EmployeeId = dto.EmployeeId,
-            Type = dto.Type, // e.g. "Vacation", "Sick", "Training"
-            StartDate = DateTime.SpecifyKind(dto.StartDate, DateTimeKind.Utc),
-            EndDate = DateTime.SpecifyKind(dto.EndDate, DateTimeKind.Utc),
+            Type = dto.Type,
+            StartDate = ToUtcDate(dto.Start),
+            EndDate = ToUtcDate(dto.End),
             Reason = dto.Reason
         };
-
-        _dataContext.Unavailabilities.Add(unavailability);
-        await _dataContext.SaveChangesAsync();
-
-        return new UnavailabilityDto
-        {
-            Id = unavailability.Id,
-            EmployeeId = unavailability.EmployeeId,
-            Type = unavailability.Type,
-            StartDate = unavailability.StartDate,
-            EndDate = unavailability.EndDate,
-            Reason = unavailability.Reason ?? string.Empty
-        };
+        dataContext.Unavailabilities.Add(item);
+        await dataContext.SaveChangesAsync(cancellationToken);
+        return (await GetUnavailabilityByIdAsync(item.Id, cancellationToken))!;
     }
 
-    public async Task<bool> DeleteUnavailabilityAsync(int id)
+    public async Task<UnavailabilityDto?> UpdateUnavailabilityAsync(
+        Guid id,
+        CreateUnavailabilityDto dto,
+        CancellationToken cancellationToken)
     {
-        var u = await _dataContext.Unavailabilities.FindAsync(id);
-        if (u == null) return false;
+        var item = await dataContext.Unavailabilities.FirstOrDefaultAsync(value => value.Id == id, cancellationToken);
+        if (item is null) return null;
+        await ValidateAsync(dto, cancellationToken);
+        item.EmployeeId = dto.EmployeeId;
+        item.Type = dto.Type;
+        item.StartDate = ToUtcDate(dto.Start);
+        item.EndDate = ToUtcDate(dto.End);
+        item.Reason = dto.Reason;
+        await dataContext.SaveChangesAsync(cancellationToken);
+        return await GetUnavailabilityByIdAsync(id, cancellationToken);
+    }
 
-        _dataContext.Unavailabilities.Remove(u);
-        await _dataContext.SaveChangesAsync();
-
+    public async Task<bool> DeleteUnavailabilityAsync(Guid id, CancellationToken cancellationToken)
+    {
+        var item = await dataContext.Unavailabilities.FirstOrDefaultAsync(value => value.Id == id, cancellationToken);
+        if (item is null) return false;
+        item.DeletedAtUtc = DateTime.UtcNow;
+        await dataContext.SaveChangesAsync(cancellationToken);
         return true;
     }
+
+    private async Task ValidateAsync(CreateUnavailabilityDto dto, CancellationToken cancellationToken)
+    {
+        if (dto.EmployeeId == Guid.Empty ||
+            !await dataContext.Employees.AnyAsync(item => item.Id == dto.EmployeeId, cancellationToken))
+        {
+            throw new ArgumentException("The employee does not exist.");
+        }
+
+        if (dto.Start == default || dto.Start > dto.End)
+        {
+            throw new ArgumentException("The unavailability date range is invalid.");
+        }
+
+        if (dto.Type is not ("VACATION" or "SICK" or "TRAINING"))
+        {
+            throw new ArgumentException("Unavailability type must be VACATION, SICK, or TRAINING.");
+        }
+    }
+
+    private static UnavailabilityDto ToDto(Unavailability item) =>
+        new()
+        {
+            Id = item.Id,
+            EmployeeId = item.EmployeeId,
+            EmployeeName = item.Employee.Name,
+            Type = item.Type.ToUpperInvariant(),
+            Start = DateOnly.FromDateTime(item.StartDate),
+            End = DateOnly.FromDateTime(item.EndDate),
+            Reason = item.Reason
+        };
+
+    private static DateTime ToUtcDate(DateOnly date) =>
+        DateTime.SpecifyKind(date.ToDateTime(TimeOnly.MinValue), DateTimeKind.Utc);
 }

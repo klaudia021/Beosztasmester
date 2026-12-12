@@ -2,96 +2,126 @@ using Beosztasmester.Models.DTOs;
 using Beosztasmester.Services;
 using Microsoft.AspNetCore.Mvc;
 
-namespace Beosztasmester.Controllers.Admin
+namespace Beosztasmester.Controllers.Admin;
+
+[ApiController]
+[Route("api/masterdata")]
+public sealed class MasterDataController(IMasterDataService masterDataService) : ControllerBase
 {
-    [Route("api/[controller]")]
-    [ApiController]
-    public class MasterDataController : ControllerBase
+    [HttpGet("departments")]
+    [HttpGet("~/api/org-units")]
+    public async Task<ActionResult<IReadOnlyList<DepartmentDto>>> GetDepartments(CancellationToken cancellationToken) =>
+        Ok(await masterDataService.GetDepartmentsAsync(cancellationToken));
+
+    [HttpGet("departments/{id:guid}")]
+    [HttpGet("~/api/org-units/{id:guid}")]
+    public async Task<ActionResult<DepartmentDto>> GetDepartment(Guid id, CancellationToken cancellationToken)
     {
-        private readonly IMasterDataService _masterDataService;
-
-        public MasterDataController(IMasterDataService masterDataService)
-        {
-            _masterDataService = masterDataService;
-        }
-
-        // ==========================================
-        // DEPARTMENTS (Szervezeti Egységek)
-        // ==========================================
-        [HttpGet("departments")]
-        public async Task<ActionResult<IEnumerable<DepartmentDto>>> GetDepartments()
-        {
-            var departments = await _masterDataService.GetDepartmentsAsync();
-            return Ok(departments);
-        }
-
-        [HttpGet("departments/{id:int}")]
-        public async Task<ActionResult<DepartmentDto>> GetDepartment(int id)
-        {
-            var department = await _masterDataService.GetDepartmentByIdAsync(id);
-            if (department == null) return NotFound();
-
-            return Ok(department);
-        }
-
-        [HttpPost("departments")]
-        public async Task<ActionResult<DepartmentDto>> CreateDepartment([FromBody] CreateDepartmentDto dto)
-        {
-            var result = await _masterDataService.CreateDepartmentAsync(dto);
-            return CreatedAtAction(nameof(GetDepartment), new { id = result.Id }, result);
-        }
-
-        // ==========================================
-        // SKILLS (Kompetenciák)
-        // ==========================================
-        [HttpGet("skills")]
-        public async Task<ActionResult<IEnumerable<SkillDto>>> GetSkills()
-        {
-            var skills = await _masterDataService.GetSkillsAsync();
-            return Ok(skills);
-        }
-
-        [HttpGet("skills/{id:int}")]
-        public async Task<ActionResult<SkillDto>> GetSkill(int id)
-        {
-            var skill = await _masterDataService.GetSkillByIdAsync(id);
-            if (skill == null) return NotFound();
-
-            return Ok(skill);
-        }
-
-        [HttpPost("skills")]
-        public async Task<ActionResult<SkillDto>> CreateSkill([FromBody] CreateSkillDto dto)
-        {
-            var result = await _masterDataService.CreateSkillAsync(dto);
-            return CreatedAtAction(nameof(GetSkill), new { id = result.Id }, result);
-        }
-
-        // ==========================================
-        // SHIFT TYPES (Műszaktípusok)
-        // ==========================================
-        [HttpGet("shift-types")]
-        public async Task<ActionResult<IEnumerable<ShiftTypeDto>>> GetShiftTypes([FromQuery] int? departmentId)
-        {
-            var shiftTypes = await _masterDataService.GetShiftTypesAsync(departmentId);
-            return Ok(shiftTypes);
-        }
-
-        [HttpGet("shift-types/{id:int}")]
-        public async Task<ActionResult<ShiftTypeDto>> GetShiftType(int id)
-        {
-            var shiftType = await _masterDataService.GetShiftTypeByIdAsync(id);
-            if (shiftType == null) return NotFound();
-
-            return Ok(shiftType);
-        }
-
-        [HttpPost("shift-types")]
-        public async Task<ActionResult<ShiftTypeDto>> CreateShiftType([FromBody] CreateShiftTypeDto dto)
-        {
-            var result = await _masterDataService.CreateShiftTypeAsync(dto);
-            return CreatedAtAction(nameof(GetShiftType), new { id = result.Id }, result);
-        }
-
+        var department = await masterDataService.GetDepartmentByIdAsync(id, cancellationToken);
+        return department is null ? NotFound() : Ok(department);
     }
+
+    [HttpPost("departments")]
+    [HttpPost("~/api/org-units")]
+    public async Task<ActionResult<DepartmentDto>> CreateDepartment(
+        CreateDepartmentDto dto,
+        CancellationToken cancellationToken)
+    {
+        var department = await masterDataService.CreateDepartmentAsync(dto, cancellationToken);
+        return Created($"/api/org-units/{department.Id}", department);
+    }
+
+    [HttpPut("departments/{id:guid}")]
+    [HttpPut("~/api/org-units/{id:guid}")]
+    public async Task<ActionResult<DepartmentDto>> UpdateDepartment(
+        Guid id,
+        CreateDepartmentDto dto,
+        CancellationToken cancellationToken)
+    {
+        var department = await masterDataService.UpdateDepartmentAsync(id, dto, cancellationToken);
+        return department is null ? NotFound() : Ok(department);
+    }
+
+    [HttpDelete("departments/{id:guid}")]
+    [HttpDelete("~/api/org-units/{id:guid}")]
+    public async Task<IActionResult> DeleteDepartment(Guid id, CancellationToken cancellationToken) =>
+        await masterDataService.DeleteDepartmentAsync(id, cancellationToken) ? NoContent() : NotFound();
+
+    [HttpGet("skills")]
+    [HttpGet("~/api/competencies")]
+    public async Task<ActionResult<IReadOnlyList<SkillDto>>> GetSkills(CancellationToken cancellationToken) =>
+        Ok(await masterDataService.GetSkillsAsync(cancellationToken));
+
+    [HttpGet("skills/{id:guid}")]
+    [HttpGet("~/api/competencies/{id:guid}")]
+    public async Task<ActionResult<SkillDto>> GetSkill(Guid id, CancellationToken cancellationToken)
+    {
+        var skill = await masterDataService.GetSkillByIdAsync(id, cancellationToken);
+        return skill is null ? NotFound() : Ok(skill);
+    }
+
+    [HttpPost("skills")]
+    [HttpPost("~/api/competencies")]
+    public async Task<ActionResult<SkillDto>> CreateSkill(CreateSkillDto dto, CancellationToken cancellationToken)
+    {
+        var skill = await masterDataService.CreateSkillAsync(dto, cancellationToken);
+        return Created($"/api/competencies/{skill.Id}", skill);
+    }
+
+    [HttpPut("skills/{id:guid}")]
+    [HttpPut("~/api/competencies/{id:guid}")]
+    public async Task<ActionResult<SkillDto>> UpdateSkill(
+        Guid id,
+        CreateSkillDto dto,
+        CancellationToken cancellationToken)
+    {
+        var skill = await masterDataService.UpdateSkillAsync(id, dto, cancellationToken);
+        return skill is null ? NotFound() : Ok(skill);
+    }
+
+    [HttpDelete("skills/{id:guid}")]
+    [HttpDelete("~/api/competencies/{id:guid}")]
+    public async Task<IActionResult> DeleteSkill(Guid id, CancellationToken cancellationToken) =>
+        await masterDataService.DeleteSkillAsync(id, cancellationToken) ? NoContent() : NotFound();
+
+    [HttpGet("shift-types")]
+    [HttpGet("~/api/shift-types")]
+    public async Task<ActionResult<IReadOnlyList<ShiftTypeDto>>> GetShiftTypes(
+        [FromQuery] Guid? orgUnitId,
+        CancellationToken cancellationToken) =>
+        Ok(await masterDataService.GetShiftTypesAsync(orgUnitId, cancellationToken));
+
+    [HttpGet("shift-types/{id:guid}")]
+    [HttpGet("~/api/shift-types/{id:guid}")]
+    public async Task<ActionResult<ShiftTypeDto>> GetShiftType(Guid id, CancellationToken cancellationToken)
+    {
+        var shiftType = await masterDataService.GetShiftTypeByIdAsync(id, cancellationToken);
+        return shiftType is null ? NotFound() : Ok(shiftType);
+    }
+
+    [HttpPost("shift-types")]
+    [HttpPost("~/api/shift-types")]
+    public async Task<ActionResult<ShiftTypeDto>> CreateShiftType(
+        CreateShiftTypeDto dto,
+        CancellationToken cancellationToken)
+    {
+        var shiftType = await masterDataService.CreateShiftTypeAsync(dto, cancellationToken);
+        return Created($"/api/shift-types/{shiftType.Id}", shiftType);
+    }
+
+    [HttpPut("shift-types/{id:guid}")]
+    [HttpPut("~/api/shift-types/{id:guid}")]
+    public async Task<ActionResult<ShiftTypeDto>> UpdateShiftType(
+        Guid id,
+        CreateShiftTypeDto dto,
+        CancellationToken cancellationToken)
+    {
+        var shiftType = await masterDataService.UpdateShiftTypeAsync(id, dto, cancellationToken);
+        return shiftType is null ? NotFound() : Ok(shiftType);
+    }
+
+    [HttpDelete("shift-types/{id:guid}")]
+    [HttpDelete("~/api/shift-types/{id:guid}")]
+    public async Task<IActionResult> DeleteShiftType(Guid id, CancellationToken cancellationToken) =>
+        await masterDataService.DeleteShiftTypeAsync(id, cancellationToken) ? NoContent() : NotFound();
 }

@@ -1,5 +1,6 @@
 using Microsoft.EntityFrameworkCore;
 using Beosztasmester.Models.Data;
+using System.Linq.Expressions;
 
 namespace Beosztasmester.Models;
 
@@ -23,6 +24,71 @@ public class DataContext : DbContext
 
     public DataContext(DbContextOptions<DataContext> options) : base(options)
     {
+    }
+
+    protected override void OnModelCreating(ModelBuilder modelBuilder)
+    {
+        modelBuilder.Entity<Competency>()
+            .HasIndex(competency => competency.Code)
+            .IsUnique();
+
+        modelBuilder.Entity<SolverRun>()
+            .Property(run => run.TimeLimitSec)
+            .HasDefaultValue(300);
+
+        modelBuilder.Entity<RosterVersion>()
+            .Property(version => version.Source)
+            .HasDefaultValue("manual");
+
+        foreach (var entityType in modelBuilder.Model.GetEntityTypes())
+        {
+            if (typeof(ISoftDeletable).IsAssignableFrom(entityType.ClrType))
+            {
+                var parameter = Expression.Parameter(entityType.ClrType, "entity");
+                var deletedAt = Expression.Property(parameter, nameof(ISoftDeletable.DeletedAtUtc));
+                var filter = Expression.Lambda(
+                    Expression.Equal(deletedAt, Expression.Constant(null, typeof(DateTime?))),
+                    parameter);
+                modelBuilder.Entity(entityType.ClrType).HasQueryFilter(filter);
+            }
+
+            var idProperty = entityType.FindProperty("Id");
+            if (idProperty?.ClrType == typeof(Guid) &&
+                entityType.FindPrimaryKey()?.Properties.SingleOrDefault() == idProperty)
+            {
+                modelBuilder.Entity(entityType.ClrType)
+                    .Property<Guid>("Id")
+                    .HasDefaultValueSql("gen_random_uuid()");
+            }
+        }
+    }
+
+    public override int SaveChanges(bool acceptAllChangesOnSuccess)
+    {
+        ConvertDeletesToSoftDeletes();
+        return base.SaveChanges(acceptAllChangesOnSuccess);
+    }
+
+    public override Task<int> SaveChangesAsync(
+        bool acceptAllChangesOnSuccess,
+        CancellationToken cancellationToken = default)
+    {
+        ConvertDeletesToSoftDeletes();
+        return base.SaveChangesAsync(acceptAllChangesOnSuccess, cancellationToken);
+    }
+
+    private void ConvertDeletesToSoftDeletes()
+    {
+        ChangeTracker.DetectChanges();
+        var deletedEntries = ChangeTracker.Entries<ISoftDeletable>()
+            .Where(entry => entry.State == EntityState.Deleted)
+            .ToArray();
+
+        foreach (var entry in deletedEntries)
+        {
+            entry.State = EntityState.Modified;
+            entry.Entity.DeletedAtUtc = DateTime.UtcNow;
+        }
     }
 }
 

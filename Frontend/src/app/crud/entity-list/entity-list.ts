@@ -1,25 +1,39 @@
-import { Component, computed, inject, signal } from '@angular/core';
+import { HttpErrorResponse } from '@angular/common/http';
+import { Component, computed, ElementRef, inject, signal, ViewChild } from '@angular/core';
 import { ActivatedRoute, RouterLink } from '@angular/router';
 import { CrudService } from '../crud.service';
+import type { EntityRecord } from '../crud.service';
 import { ENTITIES } from '../entity-config';
 import type { EntityConfig, FieldConfig, Option } from '../entity-config';
 
 @Component({
   selector: 'app-entity-list',
+  standalone: true,
   imports: [RouterLink],
-  templateUrl: './entity-list.html'
+  templateUrl: './entity-list.html',
+  styleUrl: './entity-list.css'
 })
 export class EntityList {
-  private route = inject(ActivatedRoute);
-  private crud = inject(CrudService);
+  private readonly route = inject(ActivatedRoute);
+  private readonly crud = inject(CrudService);
 
   config = signal<EntityConfig | null>(null);
-  rows = signal<any[]>([]);
+  rows = signal<EntityRecord[]>([]);
   options = signal<Record<string, Option[]>>({});
   loading = signal(false);
   error = signal<string | null>(null);
+  pendingDelete = signal<EntityRecord | null>(null);
+  deleting = signal(false);
+  deleteError = signal<string | null>(null);
+
+  @ViewChild('deleteDialog') private deleteDialog?: ElementRef<HTMLDialogElement>;
 
   columns = computed(() => this.config()?.fields.filter(field => !field.hideInList) ?? []);
+  deleteName = computed(() => {
+    const config = this.config();
+    const record = this.pendingDelete();
+    return config && record ? String(record[config.labelField] ?? 'Unnamed record') : '';
+  });
 
   constructor() {
     // Runs now, and again every time the :entity part of the URL changes
@@ -32,6 +46,7 @@ export class EntityList {
     this.rows.set([]);
     this.options.set({});
     this.error.set(null);
+    this.loading.set(false);
     if (!config) return;
 
     this.loading.set(true);
@@ -49,31 +64,96 @@ export class EntityList {
     // For reference fields we load the related records so we can show names instead of IDs
     for (const field of config.fields) {
       if (field.ref) {
-        this.crud.options(field.ref).subscribe(opts =>
-          this.options.update(map => ({ ...map, [field.key]: opts }))
-        );
+        this.crud.options(field.ref).subscribe({
+          next: options => this.options.update(map => ({ ...map, [field.key]: options })),
+          error: error => {
+            console.error(`Could not load ${field.ref} options:`, error);
+            this.error.set('Could not load records. Is the backend running?');
+          }
+        });
       }
     }
   }
 
-  display(row: any, field: FieldConfig): string {
+  display(row: EntityRecord, field: FieldConfig): string {
     const value = row[field.key];
     if (value === null || value === undefined || value === '') return '—';
 
     switch (field.type) {
       case 'checkbox':
-        return value ? 'Yes' : 'No';
-      case 'ref':
-        return this.labelFor(field.key, value);
-      case 'multiref':
-        return (value as (string | number)[]).map(v => this.labelFor(field.key, v)).join(', ') || '—';
+        return Boolean(value) ? 'Yes' : 'No';
+      case 'ref': {
+        const name = row[this.nameField(field.key)];
+        return typeof name === 'string' && name.trim()
+          ? name
+          : this.labelFor(field.key, String(value));
+      }
+      case 'multiref': {
+        const names = row[this.nameField(field.key)];
+        if (Array.isArray(names) && names.every(name => typeof name === 'string')) {
+          return names.join(', ') || '—';
+        }
+        if (!Array.isArray(value)) return '—';
+        return value.map(item => this.labelFor(field.key, String(item))).join(', ') || '—';
+      }
       default:
         return String(value);
     }
   }
 
-  private labelFor(fieldKey: string, value: string | number): string {
+  private labelFor(fieldKey: string, value: string): string {
     const option = this.options()[fieldKey]?.find(o => o.value === value);
-    return option ? option.label : String(value);
+    return option?.label ?? 'Unknown record';
+  }
+
+  private nameField(fieldKey: string): string {
+    return fieldKey.endsWith('Ids')
+      ? `${fieldKey.slice(0, -3)}Names`
+      : `${fieldKey.slice(0, -2)}Name`;
+  }
+
+  openDeleteDialog(record: EntityRecord): void {
+    this.pendingDelete.set(record);
+    this.deleteError.set(null);
+    this.deleteDialog?.nativeElement.showModal();
+  }
+
+  cancelDelete(): void {
+    if (!this.deleting()) {
+      this.deleteDialog?.nativeElement.close();
+    }
+  }
+
+  preventCancelWhileDeleting(event: Event): void {
+    if (this.deleting()) {
+      event.preventDefault();
+    }
+  }
+
+  onDeleteDialogClosed(): void {
+    this.pendingDelete.set(null);
+    this.deleteError.set(null);
+    this.deleting.set(false);
+  }
+
+  confirmDelete(): void {
+    const config = this.config();
+    const record = this.pendingDelete();
+    if (!config || !record || this.deleting()) return;
+
+    this.deleting.set(true);
+    this.crud.remove(config.key, record.id).subscribe({
+      next: () => {
+        this.rows.update(rows => rows.filter(row => row.id !== record.id));
+        this.deleteDialog?.nativeElement.close();
+      },
+      error: (error: HttpErrorResponse) => {
+        console.error('Deleting record failed:', error);
+        this.deleteError.set(error.status === 409
+          ? 'This record is still referenced and cannot be deleted.'
+          : 'Deleting failed. Please try again.');
+        this.deleting.set(false);
+      }
+    });
   }
 }

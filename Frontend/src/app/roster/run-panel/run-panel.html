@@ -1,0 +1,100 @@
+<section class="run-panel" aria-live="polite">
+    <header class="run-header">
+        <div>
+            <h2>Roster generation</h2>
+            <p class="muted">Run status and solver progress</p>
+        </div>
+        <span class="badge" [class.badge-failed]="rosterService.status() === 'FAILED'">
+            {{ rosterService.status() }}
+        </span>
+    </header>
+
+    @if (rosterService.isDemo()) {
+    <p class="alert alert-error demo-banner" role="alert">Demo data, not an optimized roster</p>
+    }
+
+    <div class="run-controls">
+        <div class="field">
+            <label for="solver-time-limit">Time limit</label>
+            <select
+                id="solver-time-limit"
+                [value]="timeLimitOption()"
+                [disabled]="isBusy()"
+                (change)="onTimeLimitChange($event)">
+                <option value="30">30 seconds</option>
+                <option value="120">2 minutes</option>
+                <option value="300">5 minutes</option>
+                <option value="custom">Custom</option>
+            </select>
+        </div>
+        @if (timeLimitOption() === 'custom') {
+        <div class="field custom-time">
+            <label for="solver-custom-time">Custom seconds</label>
+            <input
+                id="solver-custom-time"
+                type="number"
+                min="1"
+                step="1"
+                [value]="customTimeLimitSeconds()"
+                [disabled]="isBusy()"
+                (input)="onCustomTimeLimitChange($event)" />
+        </div>
+        }
+        @if (isBusy()) {
+        <button class="btn btn-danger-outline" type="button" (click)="cancel()">Cancel run</button>
+        }
+        @if (rosterService.status() === 'FAILED') {
+        <button class="btn btn-primary" type="button" (click)="retry()">Retry</button>
+        }
+    </div>
+
+    @if (rosterService.runError()) {
+    <p class="alert alert-error" role="alert">{{ rosterService.runError() }}</p>
+    }
+
+    <dl class="run-metrics">
+        <div>
+            <dt>Status</dt>
+            <dd>{{ rosterService.status() }}</dd>
+        </div>
+        <div>
+            <dt>Elapsed</dt>
+            <dd>{{ formatElapsed(rosterService.latestRun()?.elapsedSec) }}</dd>
+        </div>
+        <div>
+            <dt>Best objective</dt>
+            <dd>{{ formatNumber(rosterService.latestRun()?.bestObjective) }}</dd>
+        </div>
+        <div>
+            <dt>Lower bound</dt>
+            <dd>{{ formatNumber(rosterService.latestRun()?.lowerBound) }}</dd>
+        </div>
+        <div>
+            <dt>Gap</dt>
+            <dd>
+                @if (rosterService.latestRun()?.gapPercent !== null && rosterService.latestRun()?.gapPercent !== undefined) {
+                {{ formatNumber(rosterService.latestRun()?.gapPercent) }}%
+                } @else {
+                —
+                }
+            </dd>
+        </div>
+        <div>
+            <dt>Quality</dt>
+            <dd><span class="quality-badge">{{ qualityLabel() }}</span></dd>
+        </div>
+    </dl>
+
+    <figure class="objective-chart">
+        <figcaption>Best objective over time</figcaption>
+        <svg viewBox="0 0 320 100" role="img" aria-label="Best objective over time">
+            <line x1="0" y1="90" x2="320" y2="90" class="chart-axis" />
+            @if (chartPoints()) {
+            <polyline [attr.points]="chartPoints()" class="chart-line" />
+            }
+        </svg>
+        @if (!chartPoints()) {
+        <p class="muted">Objective values are not available yet.</p>
+        }
+    </figure>
+</section>

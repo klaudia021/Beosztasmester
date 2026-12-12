@@ -1,3 +1,4 @@
 <Solution>
   <Project Path="Beosztasmester.API/Beosztasmester.csproj" />
+  <Project Path="Beosztasmester.Tests/Beosztasmester.Tests.csproj" />
 </Solution>

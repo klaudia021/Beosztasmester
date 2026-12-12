@@ -1,0 +1,136 @@
+<div class="page-header">
+    <h2>Available horizons</h2>
+    <span class="badge">Status: {{ status() }}</span>
+</div>
+
+<div class="toolbar" role="group" aria-label="Filter horizons">
+    <div class="field">
+        <label for="horizon-filter-start">Start date</label>
+        <input
+            id="horizon-filter-start"
+            type="date"
+            [value]="startDateFilter()"
+            (input)="updateDateFilter('start', $event)" />
+    </div>
+    <div class="field">
+        <label for="horizon-filter-end">End date</label>
+        <input
+            id="horizon-filter-end"
+            type="date"
+            [value]="endDateFilter()"
+            (input)="updateDateFilter('end', $event)" />
+    </div>
+    <div class="field">
+        <label for="horizon-filter-status">Status</label>
+        <select
+            id="horizon-filter-status"
+            [value]="statusFilter()"
+            (change)="updateStatusFilter($event)">
+            <option value="ALL">All statuses</option>
+            @for (horizonStatus of horizonStatuses; track horizonStatus) {
+            <option [value]="horizonStatus">{{ horizonStatus }}</option>
+            }
+        </select>
+    </div>
+    <button class="btn btn-ghost btn-small" type="button" (click)="clearFilters()">Clear filters</button>
+    <span class="muted">{{ horizons().length }} matching horizons</span>
+</div>
+<p class="muted">Shows horizons overlapping the selected inclusive date range.</p>
+
+@if (error()) {
+<p class="alert alert-error">{{ error() }}</p>
+} @else if (loading()) {
+<p class="muted">Loading horizons…</p>
+} @else if (hasInvalidDateRange()) {
+<p class="alert alert-error" role="alert">Start date must be on or before end date.</p>
+} @else if (horizons().length === 0) {
+<div class="empty">
+    {{ hasActiveFilters() ? 'No horizons match the selected filters.' : 'No horizons are available.' }}
+</div>
+} @else {
+<div class="table-wrap">
+    <table class="table">
+        <thead>
+            <tr>
+                <th>Date range</th>
+                <th>Duration</th>
+                <th>Org unit</th>
+                <th>Status</th>
+                <th>Warnings</th>
+                <th class="actions-col">Actions</th>
+            </tr>
+        </thead>
+        <tbody>
+            @for (horizon of horizons(); track horizon.id) {
+            <tr>
+                <td>
+                    <time [attr.datetime]="horizon.start">{{ horizon.start }}</time>
+                    –
+                    <time [attr.datetime]="horizon.end">{{ horizon.end }}</time>
+                </td>
+                <td>{{ durationLabel(horizon) }}</td>
+                <td>{{ horizon.orgUnitName }}</td>
+                <td><span class="badge">{{ horizon.status }}</span></td>
+                <td>
+                    <div class="horizon-warnings">
+                    @if (horizon.hasDraftRoster) {
+                    <p class="alert alert-error">Generating may overwrite an existing draft roster.</p>
+                    }
+                    @if (horizon.hasActiveSolverRun) {
+                    <p class="alert alert-error">A solver run is already active for this horizon.</p>
+                    }
+                    @if (horizon.status === 'CLOSED' || horizon.status === 'ARCHIVED') {
+                    <p class="muted">This horizon is not available for generation.</p>
+                    }
+                    </div>
+                </td>
+                <td class="actions-col">
+                    <div class="horizon-actions">
+                    <app-job-trigger
+                        [horizonId]="horizon.id"
+                        [disabled]="!canGenerate(horizon)" />
+                    <button
+                        class="btn btn-small"
+                        type="button"
+                        [disabled]="runBusy()"
+                        (click)="viewRosters(horizon)">
+                        View versions
+                    </button>
+                    <button class="btn btn-small btn-danger-outline" type="button" (click)="openDeleteDialog(horizon)">
+                        Delete
+                    </button>
+                    </div>
+                </td>
+            </tr>
+            }
+        </tbody>
+    </table>
+</div>
+}
+
+<dialog
+    #deleteDialog
+    class="confirm-dialog"
+    (cancel)="preventCancelWhileDeleting($event)"
+    (close)="onDeleteDialogClosed()">
+    @if (pendingDelete(); as horizon) {
+    <h2>Delete horizon</h2>
+    @if (deleteError()) {
+    <p class="alert alert-error" role="alert">{{ deleteError() }}</p>
+    }
+    <p>
+        Are you sure you want to delete the horizon for
+        <strong>{{ horizon.orgUnitName }}</strong>
+        ({{ horizon.start }} – {{ horizon.end }})?
+    </p>
+    <p class="muted">It will be hidden from the list. Its roster versions and assignments will be retained.</p>
+    <div class="actions">
+        <button class="btn btn-danger" type="button" [disabled]="deleting()" (click)="confirmDelete()">
+            Delete
+        </button>
+        <button class="btn btn-ghost" type="button" [disabled]="deleting()" (click)="cancelDelete()">
+            Cancel
+        </button>
+    </div>
+    }
+</dialog>

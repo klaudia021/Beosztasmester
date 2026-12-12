@@ -35,7 +35,7 @@ def solve(payload: SolveRequest, request: Request) -> dict[str, str]:
     runner: SolverRunner = request.app.state.runner
 
     try:
-        engine = select_engine(payload.engineType)
+        engine = select_engine(payload.engineType, payload.instance)
     except UnsupportedEngineTypeError as exc:
         raise HTTPException(
             status_code=422,
@@ -127,3 +127,15 @@ def get_solver_run_result(
         ),
         "result": result,
     }
+
+
+@app.delete("/solver-runs/{run_id}", status_code=204)
+def cancel_solver_run(run_id: str, request: Request) -> None:
+    runner: SolverRunner = request.app.state.runner
+    snapshot = runner.cancel(run_id)
+
+    if snapshot is None:
+        raise HTTPException(
+            status_code=404,
+            detail="Solver run not found",
+        )

@@ -2,7 +2,6 @@ from concurrent.futures import ThreadPoolExecutor
 from dataclasses import FrozenInstanceError
 from threading import Event
 from unittest.mock import patch
-from uuid import UUID
 
 import pytest
 
@@ -68,7 +67,7 @@ def test_different_engines_are_independent() -> None:
     runner = SolverRunner()
 
     greedy_id = runner.submit("horizon-1", "greedy", "instance-1")
-    cpsat_id = runner.submit("horizon-1", "cpsat", "instance-1")
+    cpsat_id = runner.submit("horizon-1", "cpsat", "instance-2")
 
     assert greedy_id != cpsat_id
     assert len(runner._runs) == 2
@@ -80,7 +79,7 @@ def test_different_horizons_are_independent() -> None:
     runner = SolverRunner()
 
     first_id = runner.submit("horizon-1", "greedy", "instance-1")
-    second_id = runner.submit("horizon-2", "dummy", "instance-1")
+    second_id = runner.submit("horizon-2", "dummy", "instance-2")
 
     assert first_id != second_id
     assert len(runner._runs) == 2
@@ -95,7 +94,7 @@ def test_terminal_run_allows_resubmission() -> None:
     runner._runs[first_id].start()
     runner._runs[first_id].complete()
 
-    second_id = runner.submit("horizon-1", "greedy", "instance-1")
+    second_id = runner.submit("horizon-1", "greedy", "instance-2")
 
     assert first_id != second_id
     assert len(runner._runs) == 2
@@ -125,17 +124,8 @@ def test_invalid_submission_leaves_registry_unchanged() -> None:
     assert runner._run_context == {}
 
 
-def test_submit_rejects_duplicate_uuid(
-    monkeypatch: pytest.MonkeyPatch,
-) -> None:
+def test_submit_rejects_duplicate_run_id() -> None:
     runner = SolverRunner()
-
-    fixed_uuid = UUID("12345678-1234-4234-8234-123456789abc")
-
-    monkeypatch.setattr(
-        "app.solver.runner.uuid4",
-        lambda: fixed_uuid,
-    )
 
     first_id = runner.submit("horizon-1", "greedy", "instance-1")
     original_run = runner._runs[first_id]
@@ -149,13 +139,14 @@ def test_submit_rejects_duplicate_uuid(
     assert runner._run_context[first_id] == ("horizon-1", "greedy", "instance-1")
 
 
-def test_submit_preserves_instance_id() -> None:
+def test_submit_uses_instance_id_as_run_id() -> None:
     runner = SolverRunner()
 
     try:
         run_id = runner.submit("horizon-1", "dummy", "instance-1")
         snapshot = runner.get_run(run_id)
 
+        assert run_id == "instance-1"
         assert snapshot is not None
         assert snapshot.instance_id == "instance-1"
         assert snapshot.horizon_id == "horizon-1"

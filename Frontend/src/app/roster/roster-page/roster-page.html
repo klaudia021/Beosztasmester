@@ -3,9 +3,61 @@
 </header>
 
 <section class="card">
-    <app-job-trigger />
+    <app-horizon-list />
 </section>
 
 <section class="card">
-    <app-roster-grid [roster]="roster.roster" />
+    <app-run-panel />
 </section>
+
+@if (rosterService.activeHorizonId()) {
+<section class="card" id="roster-versions" #rosterVersions>
+    <div class="version-selector">
+        <h2>Roster versions</h2>
+        <div class="field">
+            <label for="roster-version">Roster version</label>
+            <select
+                id="roster-version"
+                [value]="rosterService.selectedRosterVersionId() ?? ''"
+                [disabled]="rosterService.versionsLoading() || rosterService.versions().length === 0"
+                (change)="selectVersion($event)">
+                <option value="">Select a saved version</option>
+                @for (version of rosterService.versions(); track version.id) {
+                <option [value]="version.id">
+                    Version {{ version.versionNumber }} · {{ version.status }} ·
+                    Objective {{ version.objectiveValue ?? '—' }} · {{ version.createdBy }} ·
+                    {{ version.createdAt | date:'medium' }}
+                </option>
+                }
+            </select>
+        </div>
+        @if (rosterService.versionsLoading()) {
+        <p class="muted">Loading roster versions…</p>
+        } @else if (rosterService.versionError()) {
+        <p class="alert alert-error" role="alert">{{ rosterService.versionError() }}</p>
+        } @else if (rosterService.versions().length === 0) {
+        <p class="muted">No saved roster versions for this horizon.</p>
+        }
+        @if (rosterService.rosterError()) {
+        <p class="alert alert-error" role="alert">{{ rosterService.rosterError() }}</p>
+        }
+    </div>
+</section>
+}
+
+@if (hasUnresolvedEmployeeNames()) {
+<p class="alert alert-error">Some roster employee IDs could not be matched to database names.</p>
+}
+
+@if (isInfeasible()) {
+<section class="card infeasibility-panel" aria-live="polite">
+    <h2>Infeasibility explanation</h2>
+    <p>The solver found no feasible roster. Rule-conflict details are not available yet.</p>
+</section>
+} @else if (rosterService.roster()) {
+<section class="card">
+    <app-roster-grid [roster]="rosterService.roster" />
+</section>
+} @else if (rosterService.status() === 'CANCELLED') {
+<div class="empty">The run was cancelled without a saved partial roster.</div>
+}

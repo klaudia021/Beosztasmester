@@ -20,6 +20,10 @@ public class GlobalExceptionHandler : IExceptionHandler
 
         var (status, message) = exception switch
         {
+            ResourceConflictException =>
+                (StatusCodes.Status409Conflict, exception.Message),
+            ArgumentException =>
+                (StatusCodes.Status400BadRequest, exception.Message),
             HttpRequestException or InvalidDataException or JsonException =>
                 (StatusCodes.Status502BadGateway, "The solver service failed or returned an invalid response."),
             _ =>
@@ -32,3 +36,5 @@ public class GlobalExceptionHandler : IExceptionHandler
         return true;
     }
 }
+
+public sealed class ResourceConflictException(string message) : Exception(message);

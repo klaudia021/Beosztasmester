@@ -49,6 +49,7 @@ def test_solve() -> None:
                 runner: SolverRunner = app.state.runner
                 snapshot = runner.get_run(run_id)
 
+                assert run_id == payload["instance"]["instanceId"]
                 assert snapshot is not None
                 assert snapshot.horizon_id == "H-01"
                 assert snapshot.engine_type == "dummy"

@@ -3,16 +3,17 @@ using System.ComponentModel.DataAnnotations.Schema;
 
 namespace Beosztasmester.Models.Data
 {
-    public class Department
+    public class Department : ISoftDeletable
     {
         [Key]
-        public int Id { get; set; }
+        public Guid Id { get; set; }
+        public DateTime? DeletedAtUtc { get; set; }
 
         [Required]
         [StringLength(200)]
         public string Name { get; set; } = string.Empty;
 
-        public int? ParentId { get; set; }
+        public Guid? ParentId { get; set; }
 
         [ForeignKey(nameof(ParentId))]
         public Department? ParentUnit { get; set; }

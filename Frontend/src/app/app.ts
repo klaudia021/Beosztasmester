@@ -4,6 +4,7 @@ import { ENTITIES } from './crud/entity-config';
 
 @Component({
   selector: 'app-root',
+  standalone: true,
   imports: [RouterOutlet, RouterLink, RouterLinkActive],
   templateUrl: './app.html'
 })

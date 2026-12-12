@@ -2,11 +2,12 @@ using System.ComponentModel.DataAnnotations;
 
 namespace Beosztasmester.Models.Data
 {
-    public class Competency
+    public class Competency : ISoftDeletable
 
     {
         [Key]
-        public int Id { get; set; }
+        public Guid Id { get; set; }
+        public DateTime? DeletedAtUtc { get; set; }
 
         [Required]
         [StringLength(50)]

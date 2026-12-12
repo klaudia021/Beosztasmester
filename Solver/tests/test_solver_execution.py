@@ -95,7 +95,7 @@ def test_second_run_waits_for_available_worker() -> None:
         return []
 
     first_id = runner.submit("horizon-1", "dummy", "instance-1")
-    second_id = runner.submit("horizon-2", "dummy", "instance-1")
+    second_id = runner.submit("horizon-2", "dummy", "instance-2")
 
     try:
         runner.schedule(first_id, blocking_engine)

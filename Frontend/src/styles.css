@@ -86,6 +86,12 @@ a {
     margin-bottom: var(--space-4);
 }
 
+.nav {
+    display: flex;
+    flex-direction: column;
+    gap: var(--space-2);
+}
+
 .nav-heading {
     margin: 0 0 var(--space-1);
     padding: 0 10px;

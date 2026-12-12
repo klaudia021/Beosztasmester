@@ -12,7 +12,7 @@ public interface IIntegrationService
     Task<string?> GenerateICalFeedAsync(string userToken);
 
     // I3: CSV Export (Roster matrix formátumban)
-    Task<string?> ExportRosterToCsvAsync(int versionId);
+    Task<string?> ExportRosterToCsvAsync(Guid versionId);
 
     // I1: Dolgozói import előnézet és validáció
     Task<EmployeeImportPreviewDto> PreviewEmployeeImportAsync(IFormFile file);
@@ -39,9 +39,13 @@ public class IntegrationService : IIntegrationService
 
         // Csak a PUBLIKÁLT beosztásverziók hozzárendeléseit kérjük le
         var assignments = await _dataContext.Assignments
+            .IgnoreQueryFilters()
             .Include(a => a.RosterVersion)
             .Include(a => a.ShiftType)
-            .Where(a => a.EmployeeId == employee.Id && a.RosterVersion.Status == "Published")
+            .Where(a => a.DeletedAtUtc == null &&
+                a.EmployeeId == employee.Id &&
+                a.RosterVersion.DeletedAtUtc == null &&
+                a.RosterVersion.Status == "Published")
             .ToListAsync();
 
         var sb = new StringBuilder();
@@ -74,7 +78,7 @@ public class IntegrationService : IIntegrationService
     /// <summary>
     /// I3: Beosztás exportálása CSV mátrixként (Dolgozó x Napok)
     /// </summary>
-    public async Task<string?> ExportRosterToCsvAsync(int versionId)
+    public async Task<string?> ExportRosterToCsvAsync(Guid versionId)
     {
         var version = await _dataContext.RosterVersions
             .FirstOrDefaultAsync(v => v.Id == versionId);
@@ -82,9 +86,10 @@ public class IntegrationService : IIntegrationService
         if (version == null) return null;
 
         var assignments = await _dataContext.Assignments
+            .IgnoreQueryFilters()
             .Include(a => a.Employee)
             .Include(a => a.ShiftType)
-            .Where(a => a.RosterVersionId == versionId)
+            .Where(a => a.DeletedAtUtc == null && a.RosterVersionId == versionId)
             .ToListAsync();
 
         var sb = new StringBuilder();
