@@ -4,13 +4,20 @@ import { environment } from '../../environments/environment';
 import type { Observable } from 'rxjs';
 
 export interface RuleParameterProperty {
-  type: 'integer' | 'number' | 'string' | 'boolean' | 'array';
+  type: 'integer' | 'number' | 'string' | 'boolean' | 'array' | 'object';
   title?: string;
   description?: string;
-  default?: string | number | boolean;
+  format?: string;
+  'x-picker'?: string;
+  default?: string | number | boolean | string[] | Record<string, unknown>;
   minimum?: number;
   maximum?: number;
-  enum?: string[];
+  enum?: Array<string | number | boolean>;
+  items?: {
+    type?: string;
+    enum?: Array<string | number | boolean>;
+    'x-picker'?: string;
+  };
 }
 
 export interface RuleParameterSchema {
@@ -53,6 +60,15 @@ export interface CreateRule {
   parametersJson: string;
 }
 
+export type ParsedRuleDraft = CreateRule;
+
+export interface ParseRuleResponse {
+  needsClarification: boolean;
+  clarificationQuestion: string | null;
+  humanReadableDescription: string;
+  extractedRule: ParsedRuleDraft | null;
+}
+
 @Injectable({ providedIn: 'root' })
 export class RuleCatalogService {
   private readonly http = inject(HttpClient);
@@ -72,9 +88,20 @@ export class RuleCatalogService {
     return this.http.post<Rule>(`${this.apiUrl}/rules`, rule);
   }
 
+  updateRule(id: string, rule: CreateRule): Observable<void> {
+    return this.http.put<void>(`${this.apiUrl}/rules/${id}`, rule);
+  }
+
   toggleRule(id: string, isActive: boolean): Observable<void> {
     return this.http.patch<void>(`${this.apiUrl}/rules/${id}/toggle`, null, {
       params: { isActive }
+    });
+  }
+
+  parseRule(departmentId: string, naturalText: string): Observable<ParseRuleResponse> {
+    return this.http.post<ParseRuleResponse>(`${this.apiUrl}/rules/parse`, {
+      departmentId,
+      naturalText
     });
   }
 }

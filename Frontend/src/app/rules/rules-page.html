@@ -1,27 +1,184 @@
 <header class="page-header">
-    <h1>Rules</h1>
-    <a class="btn btn-ghost" routerLink="/roster">Back to roster</a>
+    <div>
+        <h1>Rules</h1>
+        <p class="muted">Configure roster rules from the registered rule catalog.</p>
+    </div>
+    <div class="header-actions">
+        <button type="button" class="btn btn-ghost" (click)="activeView.set('rules')"
+            [class.selected]="activeView() === 'rules'">Rules</button>
+        <button type="button" class="btn btn-ghost" (click)="activeView.set('weights')"
+            [class.selected]="activeView() === 'weights'">Weights</button>
+        <a class="btn btn-ghost" routerLink="/roster">Back to roster</a>
+    </div>
 </header>
 
 @if (error()) {
-<p class="alert alert-error">{{ error() }}</p>
+<p class="alert alert-error" role="alert">{{ error() }}</p>
 }
+@if (optionError()) {
+<p class="alert alert-error" role="alert">{{ optionError() }}</p>
+}
+
+<section class="card unit-toolbar">
+    <div class="field">
+        <label for="departmentId">Manage rules for organizational unit</label>
+        <select id="departmentId" [value]="form.controls.departmentId.value"
+            (change)="changeDepartment($any($event.target).value)">
+            @for (unit of orgUnits(); track unit.value) {
+            <option [value]="unit.value">{{ unit.label }}</option>
+            }
+        </select>
+    </div>
+    @if (activeView() === 'rules') {
+    <button type="button" class="btn btn-primary" [disabled]="loading() || !orgUnits().length"
+        (click)="openCreateDialog()">Create rule</button>
+    }
+</section>
 
 @if (loading()) {
 <p class="muted">Loading rule catalog…</p>
+} @else if (activeView() === 'rules') {
+<section class="card natural-language">
+    <h2>Describe a rule</h2>
+    <p class="muted">Prototype: the proposal is only placed in the editor after you review it.</p>
+    <div class="natural-entry">
+        <label class="sr-only" for="naturalText">Rule description</label>
+        <textarea id="naturalText" rows="3" [value]="naturalText()"
+            (input)="naturalText.set($any($event.target).value)"
+            placeholder="Describe the rule in natural language"></textarea>
+        <button type="button" class="btn" [disabled]="parsing() || !orgUnits().length"
+            (click)="parseNaturalLanguage()">
+            {{ parsing() ? 'Interpreting…' : 'Interpret' }}
+        </button>
+    </div>
+    @if (parseError()) {
+    <p class="field-error" role="alert">{{ parseError() }}</p>
+    }
+    @if (clarificationQuestion()) {
+    <p class="clarification" role="status">{{ clarificationQuestion() }}</p>
+    }
+    @if (proposedDescription()) {
+    <p class="description"><strong>Proposed rule:</strong> {{ proposedDescription() }}</p>
+    }
+</section>
+
+<section class="card table-wrap">
+    <div class="section-heading">
+        <div>
+            <h2>Configured rules</h2>
+            <p class="muted">Descriptions are rendered from the selected type's catalog template.</p>
+        </div>
+    </div>
+    @if (rules().length) {
+    <table class="table rules-table">
+        <thead>
+            <tr>
+                <th>Type</th>
+                <th>Scope</th>
+                <th>Severity</th>
+                <th>Weight</th>
+                <th>Description</th>
+                <th>Status</th>
+                <th class="actions-col">Actions</th>
+            </tr>
+        </thead>
+        <tbody>
+            @for (rule of rules(); track rule.id) {
+            <tr [class.inactive-rule]="!rule.isActive">
+                <td>
+                    <strong>{{ findType(rule.typeCode)?.code || rule.typeCode }}</strong>
+                    <span class="rule-name">{{ findType(rule.typeCode)?.name }}</span>
+                </td>
+                <td>{{ scopeLabel(rule.scope) }}<span class="scope-target">{{ scopeTargetLabel(rule) }}</span></td>
+                <td>{{ rule.isHard ? 'Hard' : 'Soft' }}</td>
+                <td>{{ rule.isHard ? '—' : rule.weight }}</td>
+                <td class="rule-description">{{ descriptionForRule(rule) }}</td>
+                <td>{{ rule.isActive ? 'Active' : 'Disabled' }}</td>
+                <td class="actions-col">
+                    <button class="btn btn-small" type="button" (click)="openEditDialog(rule)">Edit</button>
+                    <button class="btn btn-small" type="button" (click)="toggle(rule)">
+                        {{ rule.isActive ? 'Disable' : 'Enable' }}
+                    </button>
+                </td>
+            </tr>
+            }
+        </tbody>
+    </table>
+    } @else {
+    <p class="muted empty">No rules have been configured for this organizational unit.</p>
+    }
+</section>
 } @else {
 <section class="card">
-    <h2>Create a rule</h2>
-    <form class="form rule-form" [formGroup]="form" (ngSubmit)="save()">
+    <h2>Soft-rule weights</h2>
+    <p class="weight-note">Changing a weight affects optimization and requires a new roster solve.</p>
+    @if (rules().some(rule => !rule.isHard)) {
+    <div class="weights-list">
+        @for (rule of rules(); track rule.id) {
+        @if (!rule.isHard) {
+        <div class="weight-row">
+            <div class="weight-label">
+                <strong>{{ findType(rule.typeCode)?.code || rule.typeCode }} · {{ findType(rule.typeCode)?.name }}</strong>
+                <span>{{ descriptionForRule(rule) }}</span>
+            </div>
+            <input class="weight-slider" type="range" min="0" max="100" step="1"
+                [value]="rule.weight" [attr.aria-label]="'Weight for ' + (findType(rule.typeCode)?.name || rule.typeCode)"
+                [disabled]="savingWeightId() === rule.id"
+                (change)="updateWeight(rule, $any($event.target).value)" />
+            <input class="weight-number" type="number" min="0" step="1" [value]="rule.weight"
+                [attr.aria-label]="'Weight value for ' + (findType(rule.typeCode)?.name || rule.typeCode)"
+                [disabled]="savingWeightId() === rule.id"
+                (change)="updateWeight(rule, $any($event.target).value)" />
+        </div>
+        }
+        }
+    </div>
+    } @else {
+    <p class="muted">There are no soft rules to tune for this organizational unit.</p>
+    }
+</section>
+
+<section class="card comparison-card">
+    <h2>Compare weight presets</h2>
+    <p class="muted">Preset multipliers scale the current soft-rule weights. Both presets target the same horizon. Comparison runs are not implemented by the backend yet.</p>
+    <div class="comparison-controls">
         <div class="field">
-            <label for="departmentId">Organizational unit</label>
-            <select id="departmentId" [value]="form.controls.departmentId.value"
-                (change)="changeDepartment($any($event.target).value)">
-                @for (unit of orgUnits(); track unit.value) {
-                <option [value]="unit.value">{{ unit.label }}</option>
+            <label for="comparisonHorizon">Horizon</label>
+            <select id="comparisonHorizon" [value]="comparisonHorizonId()"
+                (change)="comparisonHorizonId.set($any($event.target).value)">
+                @for (horizon of horizons(); track horizon.id) {
+                <option [value]="horizon.id">{{ horizon.orgUnitName }} · {{ horizon.start }} – {{ horizon.end }}</option>
                 }
             </select>
         </div>
+        <div class="field">
+            <label for="presetA">Preset A multiplier</label>
+            <input id="presetA" type="number" min="0" step="0.1" [value]="presetA()"
+                (change)="setPresetMultiplier('a', $any($event.target).value)" />
+        </div>
+        <div class="field">
+            <label for="presetB">Preset B multiplier</label>
+            <input id="presetB" type="number" min="0" step="0.1" [value]="presetB()"
+                (change)="setPresetMultiplier('b', $any($event.target).value)" />
+        </div>
+        <button type="button" class="btn btn-primary" [disabled]="!horizons().length"
+            (click)="runWeightComparison()">Run comparison</button>
+    </div>
+    @if (comparisonMessage()) {
+    <p class="muted comparison-message" role="status">{{ comparisonMessage() }}</p>
+    }
+</section>
+}
+
+<dialog #ruleDialog class="rule-dialog" (close)="onDialogClosed()">
+    <div class="dialog-header">
+        <h2>{{ editingRule() ? 'Edit rule' : 'Create rule' }}</h2>
+        <button type="button" class="btn btn-ghost" [disabled]="saving()" (click)="closeDialog()">Close</button>
+    </div>
+    @if (error()) {
+    <p class="alert alert-error" role="alert">{{ error() }}</p>
+    }
+    <form class="form rule-form" [formGroup]="form" (ngSubmit)="save()">
         <div class="field">
             <label for="typeCode">Rule type</label>
             <select id="typeCode" [value]="form.controls.typeCode.value"
@@ -30,13 +187,15 @@
                 <option [value]="type.key">{{ type.code }} · {{ type.name }}</option>
                 }
             </select>
-            @if (fieldErrors()['typeCode']; as message) {
+            @if (fieldError('typeCode'); as message) {
             <p class="field-error">{{ message }}</p>
             }
         </div>
 
         @if (selectedType(); as type) {
-        <p class="description">{{ descriptionPreview() }}</p>
+        <p class="description"><strong>Reads as:</strong> {{ descriptionPreview() }}</p>
+
+        @if (parameterFields().length) {
         <fieldset formGroupName="parameters">
             <legend>Parameters</legend>
             @for (field of parameterFields(); track field[0]) {
@@ -45,27 +204,58 @@
                     {{ field[1].title || field[0] }}
                     @if (isRequiredParameter(field[0])) { <span class="required">*</span> }
                 </label>
-                @if (field[1].enum; as values) {
-                <select [id]="'param-' + field[0]" [formControlName]="field[0]">
+                @if (field[1].description) {
+                <span class="muted field-description">{{ field[1].description }}</span>
+                }
+                @if (enumValues(field[1]); as values) {
+                <select [id]="'param-' + field[0]" [multiple]="field[1].type === 'array'"
+                    [formControlName]="field[0]">
                     @for (value of values; track value) {
-                    <option [value]="value">{{ value }}</option>
+                    <option [ngValue]="value">{{ value }}</option>
                     }
                 </select>
+                } @else if (pickerSource(field[1]); as source) {
+                @if (field[1].type === 'array') {
+                <select [id]="'param-' + field[0]" multiple [formControlName]="field[0]">
+                    @for (option of optionsFor(field[1]); track option.value) {
+                    <option [value]="option.value">{{ option.label }}</option>
+                    }
+                </select>
+                } @else {
+                <select [id]="'param-' + field[0]" [formControlName]="field[0]">
+                    <option value="">Select…</option>
+                    @for (option of optionsFor(field[1]); track option.value) {
+                    <option [value]="option.value">{{ option.label }}</option>
+                    }
+                </select>
+                }
                 } @else if (field[1].type === 'boolean') {
                 <input type="checkbox" [id]="'param-' + field[0]" [formControlName]="field[0]" />
+                } @else if (field[1].type === 'array') {
+                <input [id]="'param-' + field[0]" type="text"
+                    [value]="arrayInputValue(field[0])"
+                    (input)="setArrayInputValue(field[0], $any($event.target).value)"
+                    placeholder="Comma-separated values" />
+                } @else if (field[1].type === 'object') {
+                <textarea [id]="'param-' + field[0]" rows="3"
+                    [value]="jsonInputValue(field[0])"
+                    (input)="setJsonInputValue(field[0], $any($event.target).value)"></textarea>
                 } @else {
-                <input [id]="'param-' + field[0]"
-                    [type]="field[1].type === 'integer' || field[1].type === 'number' ? 'number' : 'text'"
+                <input [id]="'param-' + field[0]" [type]="schemaInputType(field[1])"
                     [attr.step]="field[1].type === 'integer' ? 1 : null"
                     [attr.min]="field[1].minimum ?? null" [attr.max]="field[1].maximum ?? null"
                     [formControlName]="field[0]" />
                 }
-                @if (fieldErrors()['parameters.' + field[0]]; as message) {
+                @if (fieldError('parameters.' + field[0]); as message) {
+                <p class="field-error">{{ message }}</p>
+                }
+                @if (parameterInputErrors()[field[0]]; as message) {
                 <p class="field-error">{{ message }}</p>
                 }
             </div>
             }
         </fieldset>
+        }
 
         <div class="field">
             <label for="scope">Scope</label>
@@ -76,67 +266,62 @@
                 <option value="EmployeeGroup">Employee group</option>
                 <option value="Employee">Single employee</option>
             </select>
-            @if (fieldErrors()['scope']; as message) {
+            @if (fieldError('scope'); as message) {
             <p class="field-error">{{ message }}</p>
             }
         </div>
         @if (form.controls.scope.value !== 'Global') {
         <div class="field">
-            <label for="scopeRefId">Scope target ID</label>
-            <input id="scopeRefId" formControlName="scopeRefId" />
-            @if (fieldErrors()['scopeRefId']; as message) {
+            <label for="scopeRefId">Scope target</label>
+            @if (form.controls.scope.value === 'EmployeeGroup') {
+            <input id="scopeRefId" formControlName="scopeRefId" placeholder="Employee group ID (GUID)" />
+            <span class="muted field-description">Employee groups are not yet available from a catalog endpoint; enter the group's GUID.</span>
+            } @else if (scopeTargetOptions().length) {
+            <select id="scopeRefId" formControlName="scopeRefId">
+                <option [ngValue]="null">Select…</option>
+                @for (option of scopeTargetOptions(); track option.value) {
+                <option [value]="option.value">{{ option.label }}</option>
+                }
+            </select>
+            } @else {
+            <input id="scopeRefId" formControlName="scopeRefId" placeholder="Target ID (GUID)" />
+            }
+            @if (fieldError('scopeRefId'); as message) {
             <p class="field-error">{{ message }}</p>
             }
         </div>
         }
+
         <div class="field">
-            <label class="checkbox">
-                <input type="checkbox" formControlName="isHard" />
-                Hard rule
-            </label>
-            @if (fieldErrors()['isHard']; as message) {
+            <label for="severity">Severity</label>
+            <select id="severity" [value]="form.controls.isHard.value ? 'hard' : 'soft'"
+                [disabled]="!type.configurable"
+                (change)="setSeverity($any($event.target).value)">
+                <option value="hard">Hard</option>
+                <option value="soft">Soft</option>
+            </select>
+            @if (!type.configurable) {
+            <span class="muted field-description">Severity is fixed by this rule type.</span>
+            }
+            @if (fieldError('isHard'); as message) {
             <p class="field-error">{{ message }}</p>
             }
         </div>
         @if (!form.controls.isHard.value) {
         <div class="field">
             <label for="weight">Soft-rule weight</label>
-            <input id="weight" type="number" min="0" formControlName="weight" />
-            @if (fieldErrors()['weight']; as message) {
+            <input id="weight" type="number" min="0" step="1" formControlName="weight" />
+            @if (fieldError('weight'); as message) {
             <p class="field-error">{{ message }}</p>
             }
         </div>
         }
-        <div class="actions">
-            <button type="submit" class="btn btn-primary" [disabled]="saving()">Create rule</button>
+        <div class="dialog-actions">
+            <button type="submit" class="btn btn-primary" [disabled]="saving()">
+                {{ saving() ? 'Saving…' : editingRule() ? 'Save changes' : 'Create rule' }}
+            </button>
+            <button type="button" class="btn" [disabled]="saving()" (click)="closeDialog()">Cancel</button>
         </div>
         }
     </form>
-</section>
-
-<section class="card table-wrap">
-    <h2>Configured rules</h2>
-    @if (rules().length) {
-    <table class="table">
-        <thead>
-            <tr><th>Rule</th><th>Scope</th><th>Severity</th><th>Parameters</th><th>Status</th></tr>
-        </thead>
-        <tbody>
-            @for (rule of rules(); track rule.id) {
-            <tr>
-                <td>{{ rule.typeCode }}</td>
-                <td>{{ rule.scope }}</td>
-                <td>{{ rule.isHard ? 'Hard' : 'Soft' }}{{ rule.isHard ? '' : ' · weight ' + rule.weight }}</td>
-                <td><code>{{ rule.parametersJson }}</code></td>
-                <td><button type="button" class="btn btn-small" (click)="toggle(rule)">
-                    {{ rule.isActive ? 'Disable' : 'Enable' }}
-                </button></td>
-            </tr>
-            }
-        </tbody>
-    </table>
-    } @else {
-    <p class="muted">No rules have been configured for this organizational unit.</p>
-    }
-</section>
-}
+</dialog>

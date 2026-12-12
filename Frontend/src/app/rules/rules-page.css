@@ -1,15 +1,128 @@
 h2 {
-    margin: 0 0 16px;
+    margin: 0 0 12px;
     font-size: 17px;
+}
+
+.page-header h1 {
+    margin-bottom: 4px;
+}
+
+.page-header p,
+.section-heading p {
+    margin: 0;
+}
+
+.header-actions,
+.unit-toolbar,
+.section-heading,
+.natural-entry,
+.comparison-controls,
+.dialog-header,
+.dialog-actions {
+    display: flex;
+    align-items: center;
+    gap: var(--space-3);
+}
+
+.header-actions {
+    flex-wrap: wrap;
+}
+
+.btn.selected {
+    border-color: var(--color-primary);
+    color: var(--color-primary);
+}
+
+.unit-toolbar {
+    justify-content: space-between;
+}
+
+.unit-toolbar .field {
+    width: min(360px, 100%);
 }
 
 .rule-form {
     max-width: 720px;
 }
 
+.natural-language h2 {
+    margin-bottom: 4px;
+}
+
+.natural-language > p {
+    margin-top: 0;
+}
+
+.natural-entry {
+    align-items: flex-end;
+}
+
+.natural-entry textarea,
+.rule-dialog textarea {
+    width: 100%;
+    padding: 9px 12px;
+    border: 1px solid var(--color-border);
+    border-radius: var(--radius);
+    background: var(--color-surface);
+    color: var(--color-text);
+    font: inherit;
+    resize: vertical;
+}
+
+.natural-entry textarea:focus,
+.rule-dialog textarea:focus {
+    outline: none;
+    border-color: var(--color-primary);
+    box-shadow: 0 0 0 3px var(--color-primary-soft);
+}
+
+.clarification {
+    margin-bottom: 0;
+    color: var(--color-primary);
+}
+
 .description {
     margin: 0;
     color: var(--color-muted);
+}
+
+.section-heading {
+    justify-content: space-between;
+    padding: 16px;
+}
+
+.section-heading h2 {
+    margin-bottom: 4px;
+}
+
+.rules-table {
+    min-width: 900px;
+}
+
+.rule-name,
+.scope-target,
+.weight-label span {
+    display: block;
+    margin-top: 3px;
+    color: var(--color-muted);
+    font-size: 12px;
+}
+
+.rule-description {
+    min-width: 260px;
+}
+
+.inactive-rule {
+    color: var(--color-muted);
+    background: #fafbfc;
+}
+
+.actions-col .btn + .btn {
+    margin-left: 6px;
+}
+
+.empty {
+    padding: 20px 16px;
 }
 
 fieldset {
@@ -27,6 +140,126 @@ legend {
     font-weight: 600;
 }
 
-code {
-    overflow-wrap: anywhere;
+.field-description {
+    font-size: 12px;
+}
+
+.rule-dialog {
+    width: min(720px, calc(100vw - 32px));
+    max-width: none;
+    max-height: min(90vh, 900px);
+    overflow-y: auto;
+    padding: var(--space-6);
+    border: 1px solid var(--color-border);
+    border-radius: var(--radius);
+    color: var(--color-text);
+    background: var(--color-surface);
+    box-shadow: var(--shadow);
+}
+
+.rule-dialog::backdrop {
+    background: rgb(0 0 0 / 45%);
+}
+
+.dialog-header {
+    justify-content: space-between;
+    margin-bottom: var(--space-4);
+}
+
+.dialog-header h2 {
+    margin: 0;
+}
+
+.dialog-actions {
+    justify-content: flex-end;
+}
+
+.weight-note {
+    margin-top: 0;
+    color: var(--color-muted);
+}
+
+.weights-list {
+    display: grid;
+    gap: var(--space-4);
+}
+
+.weight-row {
+    display: grid;
+    grid-template-columns: minmax(200px, 1fr) minmax(120px, 2fr) 100px;
+    align-items: center;
+    gap: var(--space-4);
+    padding-bottom: var(--space-3);
+    border-bottom: 1px solid var(--color-border);
+}
+
+.weight-row:last-child {
+    border-bottom: 0;
+}
+
+.weight-slider {
+    width: 100%;
+    accent-color: var(--color-primary);
+}
+
+.weight-number {
+    width: 100%;
+    padding: 8px;
+    border: 1px solid var(--color-border);
+    border-radius: var(--radius);
+    font: inherit;
+}
+
+.comparison-card > p {
+    margin-top: 0;
+}
+
+.comparison-controls {
+    align-items: flex-end;
+    flex-wrap: wrap;
+}
+
+.comparison-controls .field {
+    min-width: 150px;
+}
+
+.comparison-message {
+    margin-bottom: 0;
+}
+
+.sr-only {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    padding: 0;
+    margin: -1px;
+    overflow: hidden;
+    clip: rect(0, 0, 0, 0);
+    white-space: nowrap;
+    border: 0;
+}
+
+@media (max-width: 760px) {
+    .page-header,
+    .unit-toolbar {
+        align-items: stretch;
+        flex-direction: column;
+    }
+
+    .header-actions {
+        justify-content: flex-start;
+    }
+
+    .natural-entry {
+        align-items: stretch;
+        flex-direction: column;
+    }
+
+    .weight-row {
+        grid-template-columns: minmax(0, 1fr) 85px;
+    }
+
+    .weight-label {
+        grid-column: 1 / -1;
+    }
 }
