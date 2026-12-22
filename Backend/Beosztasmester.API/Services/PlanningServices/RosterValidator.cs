@@ -135,28 +135,45 @@ public sealed class RosterValidator(RuleTypeRegistry registry) : IRosterValidato
                 group.Sum(item => item.Penalty)))
             .OrderBy(item => item.RuleCode)
             .ToArray();
-        var gaps = rules.Select(rule => registry.Find(rule.Type))
-            .OfType<IRuleTypeDefinition>()
-            .Where(definition => definition.Code == "H1")
-            .SelectMany(_ => context.Demand)
-            .Where(demand => scope?.CoverageCells is null ||
-                             scope.CoverageCells.Contains((demand.Date, demand.ShiftType)))
-            .Select(demand =>
-            {
-                var assigned = roster.Count(item => item.Date == demand.Date &&
-                    item.ShiftType == demand.ShiftType &&
-                    (demand.Skill is null ||
-                     context.Employees.TryGetValue(item.EmployeeId, out var employee) &&
-                     employee.Skills.Contains(demand.Skill)));
-                return new CoverageGap(demand.Date, demand.ShiftType, demand.Skill, demand.Minimum, assigned);
-            })
-            .Where(gap => gap.Assigned < gap.Required)
+        var hasCoverageRule = rules
+            .Select(rule => registry.Find(rule.Type))
+            .Any(definition => definition?.Code == "H1");
+        var coverage = hasCoverageRule
+            ? context.Demand
+                .Where(demand => scope?.CoverageCells is null ||
+                                 scope.CoverageCells.Contains((demand.Date, demand.ShiftType)))
+                .Select(demand =>
+                {
+                    var assigned = roster.Count(item => item.Date == demand.Date &&
+                        item.ShiftType == demand.ShiftType &&
+                        (demand.Skill is null ||
+                         context.Employees.TryGetValue(item.EmployeeId, out var employee) &&
+                         employee.Skills.Contains(demand.Skill)));
+                    return new CoverageStatus(
+                        demand.Date,
+                        demand.ShiftType,
+                        demand.Skill,
+                        demand.Minimum,
+                        demand.Maximum,
+                        assigned);
+                })
+                .ToArray()
+            : [];
+        var gaps = coverage
+            .Where(status => status.Assigned < status.Required)
+            .Select(status => new CoverageGap(
+                status.Date,
+                status.ShiftType,
+                status.Skill,
+                status.Required,
+                status.Assigned))
             .ToArray();
 
         return new RosterValidationResult(
             violations,
             breakdown,
             breakdown.Sum(item => item.Penalty),
-            gaps);
+            gaps,
+            coverage);
     }
 }

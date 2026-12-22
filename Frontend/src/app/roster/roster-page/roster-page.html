@@ -103,7 +103,7 @@
 </section>
 } @else if (rosterService.roster()) {
 <section class="card">
-    <app-roster-grid [roster]="rosterService.roster" />
+    <app-roster-grid [version]="rosterService.selectedRosterVersion()" />
 </section>
 } @else if (rosterService.status() === 'CANCELLED') {
 <div class="empty">The run was cancelled without a saved partial roster.</div>

@@ -13,7 +13,7 @@ public interface IRostersService
     Task<IEnumerable<RosterVersionDto>> GetRostersByHorizonAsync(Guid horizonId);
     Task<RosterVersionDto> CreateRosterVersionAsync(Guid horizonId, string createdBy);
     Task<bool> DeleteRosterVersionAsync(Guid versionId);
-    Task<ValidationResultDto?> PatchAssignmentsAsync(Guid versionId, List<PatchAssignmentDto> patchDtos);
+    Task<PatchValidationResultDto?> PatchAssignmentsAsync(Guid versionId, List<PatchAssignmentDto> patchDtos);
     Task<AssignmentDto?> SetAssignmentLockAsync(Guid versionId, Guid assignmentId, LockAssignmentDto dto);
     Task<ValidationResultDto> ValidateRosterVersionAsync(Guid versionId);
     Task<RosterDiffDto?> CompareRosterVersionsAsync(Guid versionAId, Guid versionBId);
@@ -46,6 +46,17 @@ public class RostersService: IRostersService
 
         if (version == null) return null;
 
+        var departmentId = await _dataContext.Horizons
+            .Where(horizon => horizon.Id == version.HorizonId)
+            .Select(horizon => (Guid?)horizon.DepartmentId)
+            .FirstOrDefaultAsync();
+        var departmentShiftTypes = departmentId is Guid department
+            ? await _dataContext.ShiftTypes
+                .Where(shiftType => shiftType.DepartmentId == department)
+                .OrderBy(shiftType => shiftType.StartTime)
+                .ToListAsync()
+            : new List<ShiftType>();
+
         return new RosterVersionDto
         {
             Id = version.Id,
@@ -57,6 +68,14 @@ public class RostersService: IRostersService
             ObjectiveValue = version.ObjectiveValue,
             Source = version.Source,
             SolutionMetadataJson = version.SolutionMetadataJson,
+            ShiftTypes = departmentShiftTypes.Select(shiftType => new RosterShiftTypeDto
+            {
+                Id = shiftType.Id,
+                Code = shiftType.Code,
+                Start = shiftType.StartTime,
+                DurationMinutes = shiftType.DurationMinutes,
+                IsNight = shiftType.IsNightShift
+            }).ToList(),
             Assignments = version.Assignments.Select(ToAssignmentDto).ToList()
         };
     }
@@ -134,7 +153,7 @@ public class RostersService: IRostersService
     /// <summary>
     /// F5: Kézi módosítások végrehajtása (zárolás/feloldás, műszak törlés/hozzáadás)
     /// </summary>
-    public async Task<ValidationResultDto?> PatchAssignmentsAsync(Guid versionId, List<PatchAssignmentDto> patchDtos)
+    public async Task<PatchValidationResultDto?> PatchAssignmentsAsync(Guid versionId, List<PatchAssignmentDto> patchDtos)
     {
         var version = await _dataContext.RosterVersions
             .Include(v => v.Assignments)
@@ -242,12 +261,47 @@ public class RostersService: IRostersService
 
         if (changes.Count == 0)
         {
-            return ToValidationDto(_rosterValidator.Validate(workingRoster, input.Rules, input.Context));
+            var current = _rosterValidator.Validate(workingRoster, input.Rules, input.Context);
+            return new PatchValidationResultDto
+            {
+                IsValid = current.IsValid,
+                Violations = current.Violations.Select(ToViolationDto).ToList(),
+                HardViolations = current.Violations.Where(item => item.Severity == "HARD")
+                    .Select(ToViolationDto).ToList(),
+                SoftViolations = current.Violations.Where(item => item.Severity == "SOFT")
+                    .Select(ToViolationDto).ToList(),
+                TotalSoftPenalty = current.TotalPenalty,
+                SoftPenaltyBreakdown = current.SoftPenaltyBreakdown.Select(item => new SoftPenaltyDto
+                {
+                    RuleCode = item.RuleCode,
+                    RuleKey = item.RuleKey,
+                    Penalty = item.Penalty
+                }).ToList(),
+                CoverageGaps = current.CoverageGaps.Select(item => new CoverageGapDto
+                {
+                    Date = item.Date,
+                    ShiftType = item.ShiftType,
+                    Skill = item.Skill,
+                    Required = item.Required,
+                    Assigned = item.Assigned
+                }).ToList(),
+                Coverage = current.Coverage?.Select(item => new CoverageStatusDto
+                {
+                    Date = item.Date,
+                    ShiftType = item.ShiftType,
+                    Skill = item.Skill,
+                    Required = item.Required,
+                    Maximum = item.Maximum,
+                    Assigned = item.Assigned
+                }).ToList() ?? new(),
+                FullValidation = ToValidationDto(current)
+            };
         }
 
         var initialViolations = new List<RosterRuleViolation>();
         var finalViolations = new List<RosterRuleViolation>();
         var finalGaps = new List<CoverageGap>();
+        var finalCoverage = new List<CoverageStatus>();
         foreach (var change in changes)
         {
             initialViolations.AddRange(_rosterValidator.ValidateChangeScope(
@@ -256,6 +310,7 @@ public class RostersService: IRostersService
                 workingRoster, input.Roster, change, input.Rules, input.Context);
             finalViolations.AddRange(after.Violations);
             finalGaps.AddRange(after.CoverageGaps);
+            if (after.Coverage is not null) finalCoverage.AddRange(after.Coverage);
         }
 
         var initialDistinct = initialViolations.Distinct().ToList();
@@ -285,11 +340,14 @@ public class RostersService: IRostersService
             finalDistinct,
             finalBreakdown,
             finalPenalty,
-            finalGaps.Distinct().ToArray());
-        var result = ToValidationDto(merged);
+            finalGaps.Distinct().ToArray(),
+            finalCoverage.Distinct().ToArray());
+        var result = ToValidationDto<PatchValidationResultDto>(merged);
         result.NewViolations = newViolations.Select(ToViolationDto).ToList();
         result.ResolvedViolations = resolvedViolations.Select(ToViolationDto).ToList();
         result.PenaltyDelta = finalPenalty - initialPenalty;
+        result.FullValidation = ToValidationDto(
+            _rosterValidator.Validate(workingRoster, input.Rules, input.Context));
         return result;
     }
 
@@ -467,7 +525,11 @@ public class RostersService: IRostersService
         return new ValidationInput(roster, configurations, context, shiftTypeCodes);
     }
 
-    private static ValidationResultDto ToValidationDto(RosterValidationResult result) => new()
+    private static ValidationResultDto ToValidationDto(RosterValidationResult result) =>
+        ToValidationDto<ValidationResultDto>(result);
+
+    private static T ToValidationDto<T>(RosterValidationResult result)
+        where T : ValidationResultDto, new() => new()
     {
         IsValid = result.IsValid,
         Violations = result.Violations.Select(ToViolationDto).ToList(),
@@ -489,7 +551,16 @@ public class RostersService: IRostersService
             Skill = item.Skill,
             Required = item.Required,
             Assigned = item.Assigned
-        }).ToList()
+        }).ToList(),
+        Coverage = result.Coverage?.Select(item => new CoverageStatusDto
+        {
+            Date = item.Date,
+            ShiftType = item.ShiftType,
+            Skill = item.Skill,
+            Required = item.Required,
+            Maximum = item.Maximum,
+            Assigned = item.Assigned
+        }).ToList() ?? new()
     };
 
     private static RuleViolationDto ToViolationDto(RosterRuleViolation item) => new()

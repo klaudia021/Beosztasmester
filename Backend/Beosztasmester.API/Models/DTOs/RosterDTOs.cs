@@ -11,7 +11,17 @@ public class RosterVersionDto
     public double? ObjectiveValue { get; set; }
     public string Source { get; set; } = string.Empty;
     public string? SolutionMetadataJson { get; set; }
+    public List<RosterShiftTypeDto> ShiftTypes { get; set; } = new();
     public List<AssignmentDto> Assignments { get; set; } = new();
+}
+
+public class RosterShiftTypeDto
+{
+    public Guid Id { get; set; }
+    public string Code { get; set; } = string.Empty;
+    public TimeSpan Start { get; set; }
+    public int DurationMinutes { get; set; }
+    public bool IsNight { get; set; }
 }
 
 public class RosterDiffDto

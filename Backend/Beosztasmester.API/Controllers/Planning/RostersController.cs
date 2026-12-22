@@ -56,7 +56,7 @@ public class RostersController : ControllerBase
     /// F5: Műszakok kézi módosítása / zárolása / törlése és azonnali újravalidációja
     /// </summary>
     [HttpPatch("{versionId:guid}/assignments")]
-    public async Task<ActionResult<ValidationResultDto>> PatchAssignments(Guid versionId, [FromBody] List<PatchAssignmentDto> patchDtos)
+    public async Task<ActionResult<PatchValidationResultDto>> PatchAssignments(Guid versionId, [FromBody] List<PatchAssignmentDto> patchDtos)
     {
         var validationResult = await _rostersService.PatchAssignmentsAsync(versionId, patchDtos);
         if (validationResult is null)

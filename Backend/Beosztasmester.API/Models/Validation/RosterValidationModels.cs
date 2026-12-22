@@ -86,13 +86,22 @@ public sealed record CoverageGap(
     int Required,
     int Assigned);
 
+public sealed record CoverageStatus(
+    DateOnly Date,
+    string ShiftType,
+    string? Skill,
+    int Required,
+    int? Maximum,
+    int Assigned);
+
 public sealed record SoftRulePenalty(string RuleCode, string RuleKey, decimal Penalty);
 
 public sealed record RosterValidationResult(
     IReadOnlyList<RosterRuleViolation> Violations,
     IReadOnlyList<SoftRulePenalty> SoftPenaltyBreakdown,
     decimal TotalPenalty,
-    IReadOnlyList<CoverageGap> CoverageGaps)
+    IReadOnlyList<CoverageGap> CoverageGaps,
+    IReadOnlyList<CoverageStatus>? Coverage = null)
 {
     public bool IsValid => Violations.All(violation => violation.Severity != "HARD");
 }

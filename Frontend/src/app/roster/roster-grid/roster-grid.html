@@ -1,7 +1,269 @@
-<ag-grid-angular 
-    style="width: 100%; 
-    height: 500px;" 
-    [rowData]="rowData()" 
-    [columnDefs]="columnDefs()" 
-    [theme]="theme">
-</ag-grid-angular>
+<section class="roster-editor" [class.read-only]="!editable()" [attr.aria-label]="'Roster editor'">
+    <header class="editor-header">
+        <div class="editor-title">
+            <h2>Roster grid</h2>
+            @if (currentVersion(); as version) {
+            <span class="badge">{{ version.status }}</span>
+            }
+            @if (editable()) {
+            <span class="badge editable-badge">Editable draft</span>
+            } @else {
+            <span class="badge read-only-badge" title="Only DRAFT versions can be edited">
+                <span aria-hidden="true">🔒</span> Read-only
+            </span>
+            }
+        </div>
+        <div class="summary" aria-live="polite">
+            <span><strong>Hard violations:</strong> {{ hardViolationCount() }}</span>
+            <span><strong>Total soft penalty:</strong> {{ totalSoftPenalty() }}</span>
+            <span>
+                <strong>Last edit Δ:</strong>
+                @if (lastDelta(); as delta) {
+                {{ formatDelta(delta.penaltyDelta) }}
+                <span class="muted">(new {{ delta.newViolations.length }}, resolved {{ delta.resolvedViolations.length }})</span>
+                } @else {
+                —
+                }
+            </span>
+            <span><strong>Coverage gaps:</strong> {{ coverageGapCount() }}</span>
+        </div>
+    </header>
+
+    <div class="editor-toolbar" role="toolbar" aria-label="Roster view and edit controls">
+        <div class="field">
+            <label for="roster-view-mode">View</label>
+            <select id="roster-view-mode" [value]="viewMode()" (change)="onViewModeChange($event)">
+                <option value="unit">Whole unit</option>
+                <option value="employee">Single employee</option>
+                <option value="shift">Single shift type</option>
+            </select>
+        </div>
+        @if (viewMode() === 'employee') {
+        <div class="field">
+            <label for="roster-employee-select">Employee</label>
+            <select id="roster-employee-select" [value]="selectedEmployee()" (change)="onEmployeeSelect($event)">
+                <option value="">All employees</option>
+                @for (employee of allEmployees(); track employee.id) {
+                <option [value]="employee.id">{{ employee.name }}</option>
+                }
+            </select>
+        </div>
+        }
+        @if (viewMode() === 'shift') {
+        <div class="field">
+            <label for="roster-shift-select">Shift</label>
+            <select id="roster-shift-select" [value]="selectedShift()" (change)="onShiftSelect($event)">
+                <option value="">All shifts</option>
+                @for (shift of shiftTypes(); track shift.code) {
+                <option [value]="shift.code">{{ shift.code }}</option>
+                }
+            </select>
+        </div>
+        }
+        <div class="field">
+            <label for="roster-employee-search">Search employee</label>
+            <input
+                id="roster-employee-search"
+                type="search"
+                placeholder="Name…"
+                [value]="employeeSearch()"
+                (input)="onEmployeeSearch($event)" />
+        </div>
+        <div class="field">
+            <label for="roster-date-search">Search date</label>
+            <input
+                id="roster-date-search"
+                type="search"
+                placeholder="YYYY-MM-DD"
+                [value]="dateSearch()"
+                (input)="onDateSearch($event)" />
+        </div>
+        <div class="toolbar-actions">
+            <button type="button" class="btn btn-small" [disabled]="!canUndo()" (click)="undo()"
+                aria-label="Undo last edit">
+                Undo
+            </button>
+            <button type="button" class="btn btn-small" [disabled]="!canRedo()" (click)="redo()"
+                aria-label="Redo last edit">
+                Redo
+            </button>
+            @if (editable()) {
+            <button type="button" class="btn btn-small" [class.btn-primary]="selectionMode()"
+                [attr.aria-pressed]="selectionMode()" (click)="toggleSelectionMode()">
+                {{ selectionMode() ? 'Bulk select: on' : 'Bulk select' }}
+            </button>
+            @if (selectedCells().size > 0) {
+            <span class="muted" aria-live="polite">{{ selectedCells().size }} selected</span>
+            <button type="button" class="btn btn-small" [disabled]="busy()" (click)="bulkSetLock(true)">
+                Lock selected
+            </button>
+            <button type="button" class="btn btn-small" [disabled]="busy()" (click)="bulkSetLock(false)">
+                Unlock selected
+            </button>
+            <button type="button" class="btn btn-small btn-ghost" (click)="clearSelection()">
+                Clear selection
+            </button>
+            }
+            }
+        </div>
+    </div>
+
+    @if (validationError()) {
+    <p class="alert alert-error" role="alert">{{ validationError() }}</p>
+    }
+    @if (editError()) {
+    <p class="alert alert-error" role="alert">{{ editError() }}</p>
+    }
+    @if (!editable()) {
+    <p class="read-only-note">
+        <span aria-hidden="true">🔒</span>
+        This version is read-only. Only DRAFT versions can be edited or locked.
+    </p>
+    }
+
+    <div class="editor-body">
+        <div class="grid-column">
+            <div class="grid-wrapper" #gridWrapper tabindex="-1" (keydown)="onKeydown($event)">
+                @if (isEmptyRoster()) {
+                <div class="empty">This version has no employee assignments yet.</div>
+                } @else {
+                <ag-grid-angular
+                    class="roster-ag-grid"
+                    [theme]="theme"
+                    [rowData]="rowData()"
+                    [columnDefs]="columnDefs()"
+                    [pinnedBottomRowData]="pinnedBottomRowData()"
+                    [getRowId]="getRowId"
+                    [rowHeight]="34"
+                    [headerHeight]="40"
+                    [animateRows]="false"
+                    [suppressCellFocus]="false"
+                    (gridReady)="onGridReady($event)"
+                    (cellClicked)="onCellClicked($event)"
+                    (cellFocused)="onCellFocused($event)"
+                    (cellMouseOver)="onCellMouseOver($event)"
+                    (cellMouseOut)="onCellMouseOut()"></ag-grid-angular>
+                }
+                @if (hoverTooltip(); as tip) {
+                <div class="cell-tooltip" role="tooltip"
+                    [style.left.px]="tip.x" [style.top.px]="tip.y">{{ tip.text }}</div>
+                }
+                @if (picker(); as activePicker) {
+                <div class="picker-backdrop" (click)="closePicker()" aria-hidden="true"></div>
+                <div class="cell-picker" role="dialog" aria-modal="true"
+                    [attr.aria-label]="'Edit assignment for ' + activePicker.employeeName + ' on ' + activePicker.date"
+                    [style.left.px]="activePicker.x" [style.top.px]="activePicker.y"
+                    (keydown)="onPickerKeydown($event)"
+                    (click)="$event.stopPropagation()">
+                    <header class="picker-header">
+                        <div>
+                            <strong>{{ activePicker.employeeName }}</strong>
+                            <span class="muted">{{ activePicker.date }}</span>
+                        </div>
+                        <button type="button" class="btn btn-small btn-ghost" (click)="closePicker()"
+                            aria-label="Close picker">✕</button>
+                    </header>
+                    @if (pickerMessages().length > 0) {
+                    <div class="picker-messages" role="status">
+                        @for (message of pickerMessages(); track $index) {
+                        <p>{{ message }}</p>
+                        }
+                    </div>
+                    }
+                    <div class="picker-shifts" role="group" aria-label="Shift choice">
+                        @for (shift of shiftTypes(); track shift.id) {
+                        <button type="button" class="btn btn-small"
+                            [class.btn-primary]="isPickerShift(shift.id)"
+                            [attr.aria-pressed]="isPickerShift(shift.id)"
+                            [disabled]="busy()"
+                            (click)="chooseShift(shift)">
+                            {{ shift.code }}
+                        </button>
+                        }
+                        <button type="button" class="btn btn-small"
+                            [class.btn-primary]="isPickerOff()"
+                            [attr.aria-pressed]="isPickerOff()"
+                            [disabled]="busy()"
+                            (click)="chooseOff()">
+                            OFF
+                        </button>
+                        <button type="button" class="btn btn-small btn-danger-outline"
+                            [disabled]="busy()" (click)="clearCell()">
+                            Clear
+                        </button>
+                    </div>
+                    <label class="picker-check">
+                        <input type="checkbox" [checked]="pickerLocked()"
+                            [disabled]="busy() || isPickerOff()"
+                            (change)="togglePickerLock($event)" />
+                        <span>Locked (fixed on re-solve)</span>
+                    </label>
+                    <label class="picker-comment">
+                        <span>Comment</span>
+                        <input type="text" [value]="pickerComment()" [disabled]="busy()"
+                            placeholder="Optional note…"
+                            (input)="onPickerCommentInput($event)"
+                            (keydown.enter)="savePickerComment($event)" />
+                    </label>
+                    <div class="picker-actions">
+                        <button type="button" class="btn btn-small btn-primary"
+                            [disabled]="busy() || isPickerOff()"
+                            (click)="savePickerComment($event)">
+                            Save comment
+                        </button>
+                        <button type="button" class="btn btn-small btn-ghost" (click)="closePicker()">
+                            Cancel
+                        </button>
+                    </div>
+                </div>
+                }
+            </div>
+            <p class="muted coverage-legend">
+                Footer rows show <strong>assigned / required minimum</strong> per shift and day.
+                <span class="legend-item cell-hard-violation"><span aria-hidden="true">⚠</span> hard violation</span>
+                <span class="legend-item cell-soft-violation"><span aria-hidden="true">◆</span> soft penalty</span>
+                <span class="legend-item coverage-under"><span aria-hidden="true">▨</span> under-covered</span>
+                <span class="legend-item coverage-over">over maximum</span>
+                <span class="legend-item">📌 locked</span>
+            </p>
+        </div>
+
+        <aside class="violations-panel" aria-label="Violations" aria-live="polite">
+            <h3>Violations</h3>
+            @if (validationLoading()) {
+            <p class="muted">Validating roster…</p>
+            } @else if (validationError()) {
+            <p class="alert alert-error">{{ validationError() }}</p>
+            } @else if (violationGroups().length === 0) {
+            <p class="muted">No rule violations in this version.</p>
+            } @else {
+            @for (group of violationGroups(); track group.id) {
+            <section class="violation-group">
+                <h4>
+                    <span class="badge" [class.severity-hard]="group.severity === 'HARD'">
+                        {{ group.severity === 'HARD' ? 'Hard' : 'Soft' }}
+                    </span>
+                    {{ group.code }} · {{ formatRuleKey(group.key) }}
+                    <span class="muted">({{ group.items.length }})</span>
+                </h4>
+                <ul>
+                    @for (item of group.items; track $index) {
+                    <li>
+                        <button type="button" class="violation-item"
+                            [disabled]="!isViolationFocusable(item)"
+                            (click)="focusViolation(item)"
+                            [attr.aria-label]="'Focus cell for: ' + item.message">
+                            <span>{{ item.message }}</span>
+                            @if (violationContext(item); as context) {
+                            <span class="muted">{{ context }}</span>
+                            }
+                        </button>
+                    </li>
+                    }
+                </ul>
+            </section>
+            }
+            }
+        </aside>
+    </div>
+</section>

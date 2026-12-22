@@ -80,8 +80,17 @@ export interface RosterVersionAssignment {
   source: string;
 }
 
+export interface RosterShiftType {
+  id: string;
+  code: string;
+  start: string;
+  durationMinutes: number;
+  isNight: boolean;
+}
+
 export interface RosterVersion extends RosterVersionSummary {
   solutionMetadataJson: string | null;
+  shiftTypes?: RosterShiftType[];
   assignments: RosterVersionAssignment[];
 }
 
