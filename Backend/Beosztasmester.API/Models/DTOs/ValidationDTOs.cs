@@ -7,8 +7,11 @@ public class ValidationResultDto
     public List<RuleViolationDto> HardViolations { get; set; } = new();
     public List<RuleViolationDto> SoftViolations { get; set; } = new();
     public decimal TotalSoftPenalty { get; set; }
+    public decimal PenaltyDelta { get; set; }
     public List<SoftPenaltyDto> SoftPenaltyBreakdown { get; set; } = new();
     public List<CoverageGapDto> CoverageGaps { get; set; } = new();
+    public List<RuleViolationDto> NewViolations { get; set; } = new();
+    public List<RuleViolationDto> ResolvedViolations { get; set; } = new();
 }
 
 public class RuleViolationDto

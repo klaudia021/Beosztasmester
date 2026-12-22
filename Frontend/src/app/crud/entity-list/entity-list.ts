@@ -1,6 +1,17 @@
 import { HttpErrorResponse } from '@angular/common/http';
-import { Component, computed, ElementRef, inject, signal, ViewChild } from '@angular/core';
+import {
+  afterNextRender,
+  Component,
+  computed,
+  ElementRef,
+  Injector,
+  inject,
+  signal,
+  ViewChild
+} from '@angular/core';
 import { ActivatedRoute, RouterLink } from '@angular/router';
+import type { ParamMap } from '@angular/router';
+import { combineLatest } from 'rxjs';
 import { CrudService } from '../crud.service';
 import type { EntityRecord } from '../crud.service';
 import { ENTITIES } from '../entity-config';
@@ -16,6 +27,7 @@ import type { EntityConfig, FieldConfig, Option } from '../entity-config';
 export class EntityList {
   private readonly route = inject(ActivatedRoute);
   private readonly crud = inject(CrudService);
+  private readonly injector = inject(Injector);
 
   config = signal<EntityConfig | null>(null);
   rows = signal<EntityRecord[]>([]);
@@ -25,6 +37,7 @@ export class EntityList {
   pendingDelete = signal<EntityRecord | null>(null);
   deleting = signal(false);
   deleteError = signal<string | null>(null);
+  highlightedRowId = signal<string | null>(null);
 
   @ViewChild('deleteDialog') private deleteDialog?: ElementRef<HTMLDialogElement>;
 
@@ -36,24 +49,35 @@ export class EntityList {
   });
 
   constructor() {
-    // Runs now, and again every time the :entity part of the URL changes
-    this.route.paramMap.subscribe(params => this.load(params.get('entity')));
+    // Runs now, and again whenever the entity or the query filters change.
+    combineLatest([this.route.paramMap, this.route.queryParamMap]).subscribe(
+      ([params, query]) => this.load(params.get('entity'), query)
+    );
   }
 
-  private load(entityKey: string | null) {
+  private load(entityKey: string | null, query: ParamMap) {
     const config: EntityConfig | undefined = entityKey ? ENTITIES[entityKey] : undefined;
     this.config.set(config ?? null);
     this.rows.set([]);
     this.options.set({});
     this.error.set(null);
     this.loading.set(false);
+    this.highlightedRowId.set(query.get('unavailabilityId'));
     if (!config) return;
 
+    // The unavailability list can be linked from the infeasibility panel
+    // with an employee filter and a row to highlight.
+    const employeeId = query.get('employeeId');
+    const filters = config.key === 'unavailabilities' && employeeId
+      ? { employeeId }
+      : undefined;
+
     this.loading.set(true);
-    this.crud.list(config.key).subscribe({
+    this.crud.list(config.key, filters).subscribe({
       next: rows => {
         this.rows.set(rows);
         this.loading.set(false);
+        this.focusHighlightedRow();
       },
       error: () => {
         this.error.set('Could not load records. Is the backend running?');
@@ -73,6 +97,18 @@ export class EntityList {
         });
       }
     }
+  }
+
+  private focusHighlightedRow(): void {
+    const rowId = this.highlightedRowId();
+    if (!rowId) return;
+
+    afterNextRender(() => {
+      document.getElementById(`row-${rowId}`)?.scrollIntoView({
+        behavior: 'smooth',
+        block: 'center'
+      });
+    }, { injector: this.injector });
   }
 
   display(row: EntityRecord, field: FieldConfig): string {

@@ -8,7 +8,7 @@ from app.solver.engines.dispatch import (
     UnsupportedEngineTypeError,
     select_engine,
 )
-from app.solver.runner import DuplicateActiveRunError, SolverRunner
+from app.solver.runner import DuplicateActiveRunError, RunQueueFullError, SolverRunner
 
 
 @asynccontextmanager
@@ -30,12 +30,26 @@ def health() -> dict[str, str]:
     return {"status": "ok"}
 
 
+def _lifecycle_status(snapshot, result: object) -> str:
+    if snapshot.state.value == "accepted":
+        return "QUEUED"
+    if snapshot.state.value == "completed":
+        # A completed solver run found a usable roster, whether it was proven
+        # optimal or only feasible. Only a run that actually hit its time limit
+        # is reported as FEASIBLE_TIMEOUT. The legacy callback path (no solver
+        # result object) keeps its historical COMPLETED label.
+        return "DONE" if isinstance(result, dict) else "COMPLETED"
+    if snapshot.state.value == "timed_out":
+        return "FEASIBLE_TIMEOUT"
+    return snapshot.state.value.upper()
+
+
 @app.post("/solve", status_code=202)
 def solve(payload: SolveRequest, request: Request) -> dict[str, str]:
     runner: SolverRunner = request.app.state.runner
 
     try:
-        engine = select_engine(payload.engineType, payload.instance)
+        engine = select_engine(payload.solver_id)
     except UnsupportedEngineTypeError as exc:
         raise HTTPException(
             status_code=422,
@@ -44,24 +58,36 @@ def solve(payload: SolveRequest, request: Request) -> dict[str, str]:
 
     try:
         run_id = runner.submit(
-            horizon_id=payload.horizonId,
-            engine_type=payload.engineType,
-            instance_id=payload.instance.instanceId,
+            horizon_id=payload.horizon_id,
+            engine_type=payload.solver_id,
+            instance_id=payload.instance.instance_id,
         )
     except DuplicateActiveRunError as exc:
         raise HTTPException(
             status_code=409,
             detail="Active Solver run already exists",
         ) from exc
+    except RunQueueFullError as exc:
+        raise HTTPException(
+            status_code=429,
+            detail=str(exc),
+            headers={"Retry-After": "5"},
+        ) from exc
 
-    runner.schedule(run_id, engine)
+    runner.schedule(
+        run_id,
+        engine,
+        payload.instance,
+        payload.time_limit_sec,
+        payload.warm_start,
+    )
 
-    return {"runId": run_id}
+    return {"runId": run_id, "status": "QUEUED"}
 
 
 
 @app.get("/solver-runs/{run_id}")
-def get_solver_run(run_id: str, request: Request) -> dict[str, str | None]:
+def get_solver_run(run_id: str, request: Request) -> dict[str, object]:
     runner: SolverRunner = request.app.state.runner
     snapshot = runner.get_run(run_id)
 
@@ -71,12 +97,18 @@ def get_solver_run(run_id: str, request: Request) -> dict[str, str | None]:
             detail="Solver run not found",
         )
 
+    details = runner.get_run_details(run_id) or {}
+    progress = runner.get_progress(run_id) or {}
+    run_result = runner.get_run_with_result(run_id)
+    result = run_result[1] if run_result is not None else None
+    progress.pop("status", None)
     return {
         "runId": snapshot.run_id,
         "horizonId": snapshot.horizon_id,
         "instanceId": snapshot.instance_id,
         "engineType": snapshot.engine_type,
-        "status": snapshot.state.value,
+        "solverId": snapshot.engine_type,
+        "status": _lifecycle_status(snapshot, result),
         "acceptedAt": snapshot.accepted_at.isoformat(),
         "startedAt": (
             snapshot.started_at.isoformat()
@@ -88,6 +120,8 @@ def get_solver_run(run_id: str, request: Request) -> dict[str, str | None]:
             if snapshot.finished_at is not None
             else None
         ),
+        **progress,
+        "error": details.get("error"),
     }
 
 
@@ -108,12 +142,17 @@ def get_solver_run_result(
 
     snapshot, result = run_with_result
 
+    details = runner.get_run_details(run_id) or {}
+    progress = runner.get_progress(run_id) or {}
+    progress.pop("status", None)
     return {
         "runId": snapshot.run_id,
         "horizonId": snapshot.horizon_id,
         "instanceId": snapshot.instance_id,
         "engineType": snapshot.engine_type,
-        "status": snapshot.state.value,
+        "solverId": snapshot.engine_type,
+        "status": str(result.get("status", _lifecycle_status(snapshot, result)))
+        if isinstance(result, dict) else _lifecycle_status(snapshot, result),
         "acceptedAt": snapshot.accepted_at.isoformat(),
         "startedAt": (
             snapshot.started_at.isoformat()
@@ -126,6 +165,8 @@ def get_solver_run_result(
             else None
         ),
         "result": result,
+        **progress,
+        "error": details.get("error"),
     }
 
 

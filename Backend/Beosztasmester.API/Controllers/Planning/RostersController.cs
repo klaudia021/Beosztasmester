@@ -59,7 +59,30 @@ public class RostersController : ControllerBase
     public async Task<ActionResult<ValidationResultDto>> PatchAssignments(Guid versionId, [FromBody] List<PatchAssignmentDto> patchDtos)
     {
         var validationResult = await _rostersService.PatchAssignmentsAsync(versionId, patchDtos);
+        if (validationResult is null)
+        {
+            return NotFound(new { error = "Roster version not found." });
+        }
+
         return Ok(validationResult);
+    }
+
+    /// <summary>
+    /// F5: Egy hozzárendelés zárolása vagy feloldása egy DRAFT verzióban
+    /// </summary>
+    [HttpPatch("{versionId:guid}/assignments/{assignmentId:guid}/lock")]
+    public async Task<ActionResult<AssignmentDto>> SetAssignmentLock(
+        Guid versionId,
+        Guid assignmentId,
+        [FromBody] LockAssignmentDto dto)
+    {
+        var assignment = await _rostersService.SetAssignmentLockAsync(versionId, assignmentId, dto);
+        if (assignment is null)
+        {
+            return NotFound(new { error = "Roster version or assignment not found." });
+        }
+
+        return Ok(assignment);
     }
 
     /// <summary>

@@ -78,10 +78,10 @@ export class RuleCatalogService {
     return this.http.get<RuleType[]>(`${this.apiUrl}/rule-types`);
   }
 
-  getRules(departmentId: string): Observable<Rule[]> {
-    return this.http.get<Rule[]>(`${this.apiUrl}/rules`, {
-      params: { departmentId }
-    });
+  getRules(departmentId: string, isActiveOnly = false): Observable<Rule[]> {
+    const params: Record<string, string> = { departmentId };
+    if (isActiveOnly) params['isActiveOnly'] = 'true';
+    return this.http.get<Rule[]>(`${this.apiUrl}/rules`, { params });
   }
 
   createRule(rule: CreateRule): Observable<Rule> {

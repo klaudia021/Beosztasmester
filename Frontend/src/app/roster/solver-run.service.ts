@@ -3,6 +3,8 @@ import { Injectable, inject } from '@angular/core';
 import { Observable, switchMap, takeWhile, timer } from 'rxjs';
 import { environment } from '../../environments/environment';
 
+export type SolverId = 'cpsat' | 'greedy';
+
 export type SolverRunStatusCode =
   | 'QUEUED'
   | 'RUNNING'
@@ -11,6 +13,32 @@ export type SolverRunStatusCode =
   | 'INFEASIBLE'
   | 'CANCELLED'
   | 'FAILED';
+
+export interface SolverUnavailability {
+  id: string;
+  employeeId: string;
+  employeeName: string;
+  type: string;
+  from: string;
+  to: string;
+}
+
+export interface SolverConflict {
+  rule: string;
+  date: string | null;
+  shift: string | null;
+  skill: string | null;
+  minimum: number | null;
+  maximum: number | null;
+  details: string | null;
+  employees: string[];
+  departmentId: string | null;
+  ruleId: string | null;
+  ruleTypeCode: string | null;
+  message: string;
+  suggestedFix: string | null;
+  unavailabilities: SolverUnavailability[];
+}
 
 export interface SolverRunStatus {
   status: SolverRunStatusCode;
@@ -23,6 +51,9 @@ export interface SolverRunStatus {
   quality: 'OPTIMAL' | 'FEASIBLE' | 'NONE';
   isDemo: boolean;
   error: string | null;
+  conflicts?: SolverConflict[];
+  infeasibilityReasons?: string[];
+  suggestedFixes?: string[];
 }
 
 export interface RosterVersionSummary {
@@ -45,6 +76,7 @@ export interface RosterVersionAssignment {
   shiftTypeId: string;
   shiftTypeCode: string | null;
   isLocked: boolean;
+  comment?: string | null;
   source: string;
 }
 
@@ -65,10 +97,14 @@ const terminalStatuses = new Set<SolverRunStatusCode>([
 export class SolverRunService {
   private readonly http = inject(HttpClient);
 
-  startRun(horizonId: string, timeLimitSeconds: number): Observable<{ runId: string }> {
+  startRun(
+    horizonId: string,
+    timeLimitSeconds: number,
+    solverId: SolverId
+  ): Observable<{ runId: string }> {
     return this.http.post<{ runId: string }>(
       `${environment.apiUrl}/api/horizons/${horizonId}/solve`,
-      { timeLimitSeconds }
+      { timeLimitSeconds, solverId }
     );
   }
 

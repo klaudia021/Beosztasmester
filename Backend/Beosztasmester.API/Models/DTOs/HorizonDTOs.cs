@@ -27,6 +27,7 @@ public class HorizonResponseDto
 
 public sealed record HorizonSummaryDto(
     Guid Id,
+    Guid DepartmentId,
     DateOnly Start,
     DateOnly End,
     string OrgUnitName,

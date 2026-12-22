@@ -1,3 +1,4 @@
+using Beosztasmester.Exceptions;
 using Beosztasmester.Models;
 using Beosztasmester.Models.Data;
 using Beosztasmester.Models.DTOs;
@@ -12,7 +13,8 @@ public interface IRostersService
     Task<IEnumerable<RosterVersionDto>> GetRostersByHorizonAsync(Guid horizonId);
     Task<RosterVersionDto> CreateRosterVersionAsync(Guid horizonId, string createdBy);
     Task<bool> DeleteRosterVersionAsync(Guid versionId);
-    Task<ValidationResultDto> PatchAssignmentsAsync(Guid versionId, List<PatchAssignmentDto> patchDtos);
+    Task<ValidationResultDto?> PatchAssignmentsAsync(Guid versionId, List<PatchAssignmentDto> patchDtos);
+    Task<AssignmentDto?> SetAssignmentLockAsync(Guid versionId, Guid assignmentId, LockAssignmentDto dto);
     Task<ValidationResultDto> ValidateRosterVersionAsync(Guid versionId);
     Task<RosterDiffDto?> CompareRosterVersionsAsync(Guid versionAId, Guid versionBId);
     Task<bool> PublishRosterVersionAsync(Guid versionId);
@@ -55,18 +57,7 @@ public class RostersService: IRostersService
             ObjectiveValue = version.ObjectiveValue,
             Source = version.Source,
             SolutionMetadataJson = version.SolutionMetadataJson,
-            Assignments = version.Assignments.Select(a => new AssignmentDto
-            {
-                Id = a.Id,
-                RosterVersionId = a.RosterVersionId,
-                EmployeeId = a.EmployeeId,
-                EmployeeName = a.Employee.Name,
-                Date = a.Date,
-                ShiftTypeId = a.ShiftTypeId,
-                ShiftTypeCode = a.ShiftType.Code,
-                IsLocked = a.IsLocked,
-                Source = a.Source
-            }).ToList()
+            Assignments = version.Assignments.Select(ToAssignmentDto).ToList()
         };
     }
 
@@ -143,93 +134,221 @@ public class RostersService: IRostersService
     /// <summary>
     /// F5: Kézi módosítások végrehajtása (zárolás/feloldás, műszak törlés/hozzáadás)
     /// </summary>
-    public async Task<ValidationResultDto> PatchAssignmentsAsync(Guid versionId, List<PatchAssignmentDto> patchDtos)
+    public async Task<ValidationResultDto?> PatchAssignmentsAsync(Guid versionId, List<PatchAssignmentDto> patchDtos)
     {
         var version = await _dataContext.RosterVersions
             .Include(v => v.Assignments)
                 .ThenInclude(assignment => assignment.ShiftType)
             .FirstOrDefaultAsync(v => v.Id == versionId);
 
-        if (version == null)
-        {
-            return new ValidationResultDto { IsValid = false };
-        }
+        if (version is null)
+            return null;
+        if (!string.Equals(version.Status, "DRAFT", StringComparison.OrdinalIgnoreCase))
+            throw new ResourceConflictException("Only DRAFT roster versions can be modified.");
+        if (patchDtos is null)
+            throw new ArgumentException("A patch list is required.");
 
-        var rosterBefore = version.Assignments.Select(assignment => new RosterAssignment(
-            assignment.EmployeeId.ToString(),
-            DateOnly.FromDateTime(assignment.Date),
-            assignment.ShiftType.Code)).ToList();
+        var input = await LoadValidationInputAsync(versionId);
+        if (input is null)
+            return null;
 
         foreach (var dto in patchDtos)
         {
-            var dateUtc = DateTime.SpecifyKind(dto.Date, DateTimeKind.Utc);
-            var existingAssignment = version.Assignments
-                .FirstOrDefault(a => a.EmployeeId == dto.EmployeeId && a.Date.Date == dateUtc.Date);
-
-            if (dto.ShiftTypeId == null || dto.ShiftTypeId == Guid.Empty)
+            if (!input.Context.Employees.ContainsKey(dto.EmployeeId.ToString()))
             {
-                // Műszak törlése
-                if (existingAssignment != null)
+                throw new ArgumentException(
+                    $"Employee '{dto.EmployeeId}' is not part of the horizon's organizational unit.");
+            }
+
+            if (dto.ShiftTypeId is Guid shiftId &&
+                shiftId != Guid.Empty &&
+                !input.ShiftTypeCodes.ContainsKey(shiftId))
+            {
+                throw new ArgumentException(
+                    $"Shift type '{shiftId}' does not belong to the horizon's organizational unit.");
+            }
+
+            var date = DateOnly.FromDateTime(dto.Date);
+            if (date < input.Context.HorizonStart || date > input.Context.HorizonEnd)
+            {
+                throw new ArgumentException($"Date '{date:yyyy-MM-dd}' is outside the horizon.");
+            }
+        }
+
+        foreach (var dto in patchDtos)
+        {
+            var dateUtc = DateTime.SpecifyKind(dto.Date.Date, DateTimeKind.Utc);
+            var matches = version.Assignments
+                .Where(assignment =>
+                    assignment.DeletedAtUtc is null &&
+                    assignment.EmployeeId == dto.EmployeeId &&
+                    assignment.Date.Date == dateUtc.Date)
+                .ToList();
+
+            if (dto.ShiftTypeId is null || dto.ShiftTypeId == Guid.Empty)
+            {
+                foreach (var assignment in matches)
                 {
-                    existingAssignment.DeletedAtUtc = DateTime.UtcNow;
+                    if (dto.Comment is not null) assignment.Comment = dto.Comment;
+                    assignment.DeletedAtUtc = DateTime.UtcNow;
+                }
+                continue;
+            }
+
+            var existing = matches.FirstOrDefault();
+            var requestedLock = dto.IsLocked ?? dto.Locked;
+            if (existing is not null)
+            {
+                existing.ShiftTypeId = dto.ShiftTypeId.Value;
+                if (requestedLock.HasValue) existing.IsLocked = requestedLock.Value;
+                if (dto.Comment is not null) existing.Comment = dto.Comment;
+                existing.Source = "Manual";
+                foreach (var duplicate in matches.Skip(1))
+                {
+                    duplicate.DeletedAtUtc = DateTime.UtcNow;
                 }
             }
             else
             {
-                if (existingAssignment != null)
+                version.Assignments.Add(new Assignment
                 {
-                    // Módosítás
-                    existingAssignment.ShiftTypeId = dto.ShiftTypeId.Value;
-                    existingAssignment.IsLocked = dto.IsLocked;
-                    existingAssignment.Source = "Manual";
-                }
-                else
-                {
-                    // Új hozzárendelés kézzel
-                    var newAssignment = new Assignment
-                    {
-                        RosterVersionId = versionId,
-                        EmployeeId = dto.EmployeeId,
-                        Date = dateUtc,
-                        ShiftTypeId = dto.ShiftTypeId.Value,
-                        IsLocked = dto.IsLocked,
-                        Source = "Manual"
-                    };
-                    _dataContext.Assignments.Add(newAssignment);
-                }
+                    RosterVersionId = versionId,
+                    EmployeeId = dto.EmployeeId,
+                    Date = dateUtc,
+                    ShiftTypeId = dto.ShiftTypeId.Value,
+                    IsLocked = requestedLock ?? false,
+                    Comment = dto.Comment,
+                    Source = "Manual"
+                });
             }
         }
 
         await _dataContext.SaveChangesAsync();
 
-        if (patchDtos.Count == 0)
-            return await ValidateRosterVersionAsync(versionId);
-
-        var input = await LoadValidationInputAsync(versionId);
-        if (input is null)
-            return new ValidationResultDto { IsValid = false };
-
-        var workingRoster = rosterBefore;
-        var incrementalResults = new List<RosterValidationResult>(patchDtos.Count);
+        var changes = new List<RosterChange>();
+        var workingRoster = input.Roster.ToList();
         foreach (var dto in patchDtos)
         {
             var date = DateOnly.FromDateTime(dto.Date);
             var shiftCode = dto.ShiftTypeId is Guid shiftId &&
+                            shiftId != Guid.Empty &&
                             input.ShiftTypeCodes.TryGetValue(shiftId, out var code)
                 ? code
                 : null;
             var change = new RosterChange(dto.EmployeeId.ToString(), date, shiftCode);
-            incrementalResults.Add(_rosterValidator.ValidateChange(
-                workingRoster, change, input.Rules, input.Context));
-            workingRoster = workingRoster
-                .Where(item => item.EmployeeId != change.EmployeeId || item.Date != change.Date)
-                .ToList();
-            if (shiftCode is not null)
-                workingRoster.Add(new RosterAssignment(change.EmployeeId, change.Date, shiftCode));
+            changes.Add(change);
+            workingRoster = ApplyRosterChange(workingRoster, change);
         }
 
-        return ToValidationDto(MergeValidationResults(incrementalResults));
+        if (changes.Count == 0)
+        {
+            return ToValidationDto(_rosterValidator.Validate(workingRoster, input.Rules, input.Context));
+        }
+
+        var initialViolations = new List<RosterRuleViolation>();
+        var finalViolations = new List<RosterRuleViolation>();
+        var finalGaps = new List<CoverageGap>();
+        foreach (var change in changes)
+        {
+            initialViolations.AddRange(_rosterValidator.ValidateChangeScope(
+                input.Roster, input.Roster, change, input.Rules, input.Context).Violations);
+            var after = _rosterValidator.ValidateChangeScope(
+                workingRoster, input.Roster, change, input.Rules, input.Context);
+            finalViolations.AddRange(after.Violations);
+            finalGaps.AddRange(after.CoverageGaps);
+        }
+
+        var initialDistinct = initialViolations.Distinct().ToList();
+        var finalDistinct = finalViolations.Distinct().ToList();
+        var initialKeys = initialDistinct.Select(ViolationKey).ToHashSet();
+        var finalKeys = finalDistinct.Select(ViolationKey).ToHashSet();
+        var newViolations = finalDistinct
+            .Where(violation => !initialKeys.Contains(ViolationKey(violation)))
+            .ToList();
+        var resolvedViolations = initialDistinct
+            .Where(violation => !finalKeys.Contains(ViolationKey(violation)))
+            .ToList();
+        var finalBreakdown = finalDistinct
+            .Where(violation => violation.Severity == "SOFT")
+            .GroupBy(violation => (violation.RuleCode, violation.RuleKey))
+            .Select(group => new SoftRulePenalty(group.Key.RuleCode, group.Key.RuleKey,
+                group.Sum(violation => violation.Penalty)))
+            .OrderBy(item => item.RuleCode)
+            .ToArray();
+        var finalPenalty = finalDistinct
+            .Where(violation => violation.Severity == "SOFT")
+            .Sum(violation => violation.Penalty);
+        var initialPenalty = initialDistinct
+            .Where(violation => violation.Severity == "SOFT")
+            .Sum(violation => violation.Penalty);
+        var merged = new RosterValidationResult(
+            finalDistinct,
+            finalBreakdown,
+            finalPenalty,
+            finalGaps.Distinct().ToArray());
+        var result = ToValidationDto(merged);
+        result.NewViolations = newViolations.Select(ToViolationDto).ToList();
+        result.ResolvedViolations = resolvedViolations.Select(ToViolationDto).ToList();
+        result.PenaltyDelta = finalPenalty - initialPenalty;
+        return result;
     }
+
+    public async Task<AssignmentDto?> SetAssignmentLockAsync(
+        Guid versionId,
+        Guid assignmentId,
+        LockAssignmentDto dto)
+    {
+        var version = await _dataContext.RosterVersions
+            .AsNoTracking()
+            .FirstOrDefaultAsync(item => item.Id == versionId);
+        if (version is null)
+            return null;
+        if (!string.Equals(version.Status, "DRAFT", StringComparison.OrdinalIgnoreCase))
+            throw new ResourceConflictException("Only DRAFT roster versions can be modified.");
+
+        var assignment = await _dataContext.Assignments
+            .Include(item => item.Employee)
+            .Include(item => item.ShiftType)
+            .FirstOrDefaultAsync(item =>
+                item.Id == assignmentId && item.RosterVersionId == versionId);
+        if (assignment is null)
+            return null;
+
+        assignment.IsLocked = dto.Locked ?? dto.IsLocked ?? false;
+        if (dto.Comment is not null) assignment.Comment = dto.Comment;
+        await _dataContext.SaveChangesAsync();
+        return ToAssignmentDto(assignment);
+    }
+
+    private static List<RosterAssignment> ApplyRosterChange(
+        IReadOnlyList<RosterAssignment> roster,
+        RosterChange change)
+    {
+        var result = roster
+            .Where(item => item.EmployeeId != change.EmployeeId || item.Date != change.Date)
+            .ToList();
+        if (!string.IsNullOrWhiteSpace(change.ShiftType))
+            result.Add(new RosterAssignment(change.EmployeeId, change.Date, change.ShiftType));
+        return result;
+    }
+
+    private static (string RuleCode, string RuleKey, string? EmployeeId, DateOnly? Date, string? Shift)
+        ViolationKey(RosterRuleViolation violation) =>
+        (violation.RuleCode, violation.RuleKey, violation.EmployeeId, violation.Date, violation.Shift);
+
+    private static AssignmentDto ToAssignmentDto(Assignment assignment) => new()
+    {
+        Id = assignment.Id,
+        RosterVersionId = assignment.RosterVersionId,
+        EmployeeId = assignment.EmployeeId,
+        EmployeeName = assignment.Employee?.Name ?? string.Empty,
+        Date = assignment.Date,
+        ShiftTypeId = assignment.ShiftTypeId,
+        ShiftTypeCode = assignment.ShiftType?.Code,
+        IsLocked = assignment.IsLocked,
+        Comment = assignment.Comment,
+        Source = assignment.Source
+    };
 
     /// <summary>
     /// F5: Beosztás érvényességének ellenőrzése (Hard és Soft szabályok vizsgálata)
@@ -372,20 +491,6 @@ public class RostersService: IRostersService
             Assigned = item.Assigned
         }).ToList()
     };
-
-    private static RosterValidationResult MergeValidationResults(
-        IEnumerable<RosterValidationResult> results)
-    {
-        var violations = results.SelectMany(item => item.Violations).Distinct().ToArray();
-        var breakdown = violations.Where(item => item.Severity == "SOFT")
-            .GroupBy(item => (item.RuleCode, item.RuleKey))
-            .Select(group => new SoftRulePenalty(group.Key.RuleCode, group.Key.RuleKey,
-                group.Sum(item => item.Penalty)))
-            .ToArray();
-        var coverageGaps = results.SelectMany(item => item.CoverageGaps).Distinct().ToArray();
-        return new RosterValidationResult(violations, breakdown,
-            breakdown.Sum(item => item.Penalty), coverageGaps);
-    }
 
     private static RuleViolationDto ToViolationDto(RosterRuleViolation item) => new()
     {

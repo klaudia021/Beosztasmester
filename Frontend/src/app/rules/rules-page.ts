@@ -1,8 +1,17 @@
 import { HttpErrorResponse } from '@angular/common/http';
-import { Component, ElementRef, OnInit, ViewChild, inject, signal } from '@angular/core';
+import {
+  afterNextRender,
+  Component,
+  ElementRef,
+  Injector,
+  OnInit,
+  ViewChild,
+  inject,
+  signal
+} from '@angular/core';
 import { FormControl, FormGroup, ReactiveFormsModule, Validators } from '@angular/forms';
 import type { ValidatorFn } from '@angular/forms';
-import { RouterLink } from '@angular/router';
+import { ActivatedRoute, RouterLink } from '@angular/router';
 import { RosterService } from '../roster/roster.service';
 import type { HorizonSummary } from '../roster/roster.service';
 import { CrudService } from '../crud/crud.service';
@@ -27,6 +36,8 @@ export class RulesPage implements OnInit {
   private readonly catalog = inject(RuleCatalogService);
   private readonly crud = inject(CrudService);
   private readonly rosterService = inject(RosterService);
+  private readonly route = inject(ActivatedRoute);
+  private readonly injector = inject(Injector);
   private readonly loadedPickerSources = new Set<string>();
 
   @ViewChild('ruleDialog') private ruleDialog?: ElementRef<HTMLDialogElement>;
@@ -55,6 +66,7 @@ export class RulesPage implements OnInit {
   readonly parsing = signal(false);
   readonly saving = signal(false);
   readonly savingWeightId = signal<string | null>(null);
+  readonly targetRuleId = signal<string | null>(null);
 
   readonly form = new FormGroup({
     departmentId: new FormControl('', { nonNullable: true, validators: [Validators.required] }),
@@ -67,6 +79,10 @@ export class RulesPage implements OnInit {
   });
 
   ngOnInit(): void {
+    const queryRuleId = this.route.snapshot.queryParamMap.get('ruleId');
+    const queryDepartmentId = this.route.snapshot.queryParamMap.get('departmentId');
+    this.targetRuleId.set(queryRuleId);
+
     this.loadPickerOptions('employees');
     this.rosterService.listHorizons().subscribe({
       next: horizons => {
@@ -79,9 +95,12 @@ export class RulesPage implements OnInit {
     this.crud.options('org-units').subscribe({
       next: units => {
         this.orgUnits.set(units);
-        if (units.length) {
-          this.form.controls.departmentId.setValue(units[0].value);
-          this.loadRules(units[0].value);
+        const departmentId = queryDepartmentId && units.some(unit => unit.value === queryDepartmentId)
+          ? queryDepartmentId
+          : units[0]?.value;
+        if (departmentId) {
+          this.form.controls.departmentId.setValue(departmentId);
+          this.loadRules(departmentId);
         }
       },
       error: () => this.error.set('Could not load organizational units.')
@@ -604,9 +623,24 @@ export class RulesPage implements OnInit {
 
   private loadRules(departmentId: string): void {
     this.catalog.getRules(departmentId).subscribe({
-      next: rules => this.rules.set(rules),
+      next: rules => {
+        this.rules.set(rules);
+        this.focusTargetRule();
+      },
       error: () => this.error.set('Could not load rules for this organizational unit.')
     });
+  }
+
+  private focusTargetRule(): void {
+    const ruleId = this.targetRuleId();
+    if (!ruleId) return;
+
+    afterNextRender(() => {
+      document.getElementById(`rule-${ruleId}`)?.scrollIntoView({
+        behavior: 'smooth',
+        block: 'center'
+      });
+    }, { injector: this.injector });
   }
 
   private loadPickerOptions(source: string): void {

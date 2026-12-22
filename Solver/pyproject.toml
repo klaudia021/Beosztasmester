@@ -1,24 +1,26 @@
 [project]
 name = "beosztasmester-solver"
 version = "0.1.0"
-requires-python = ">=3.14"
+requires-python = ">=3.12"
 
 dependencies = [
     "fastapi==0.142.2",
     "uvicorn==0.54.0",
+    "pydantic>=2.7,<3",
+    "ortools>=9.10,<10",
 ]
 
 [tool.beosztasmester]
 config-revision = "20261005-0002"
 
 [tool.ruff]
-target-version = "py314"
+target-version = "py312"
 
 [tool.ruff.lint]
 select = ["E", "F", "I"]
 
 [tool.mypy]
-python_version = "3.14"
+python_version = "3.12"
 strict = true
 
 [project.optional-dependencies]

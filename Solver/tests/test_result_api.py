@@ -1,12 +1,9 @@
 
 from time import monotonic, sleep
 
-import pytest
 from fastapi.testclient import TestClient
 
-from app import main as main_module
 from app.main import app
-from app.solver.engines.dummy import DummySolverEngine
 from app.solver.runner import SolverRunner
 
 
@@ -35,7 +32,7 @@ def test_delete_cancels_accepted_run() -> None:
         status_response = client.get(f"/solver-runs/{run_id}")
 
     assert response.status_code == 204
-    assert status_response.json()["status"] == "cancelled"
+    assert status_response.json()["status"] == "CANCELLED"
 
 
 def test_delete_unknown_run_returns_404() -> None:
@@ -71,7 +68,7 @@ def test_result_accepted_run_has_no_result() -> None:
     assert body["horizonId"] == "H-001"
     assert body["instanceId"] == "M-001"
     assert body["engineType"] == "dummy"
-    assert body["status"] == "accepted"
+    assert body["status"] == "QUEUED"
     assert body["result"] is None
     assert body["startedAt"] is None
     assert body["finishedAt"] is None
@@ -111,57 +108,37 @@ def test_completed_run_returns_engine_result() -> None:
     body = response.json()
 
     assert body["runId"] == run_id
-    assert body["status"] == "completed"
+    assert body["status"] == "COMPLETED"
     assert body["result"] == assignments
     assert body["startedAt"] is not None
     assert body["finishedAt"] is not None
 
     assert status_response.status_code == 200
-    assert status_response.json()["status"] == "completed"
+    assert status_response.json()["status"] == "COMPLETED"
     assert "result" not in status_response.json()
 
 
-def test_http_solve_to_completed_result(
-    monkeypatch: pytest.MonkeyPatch,
-) -> None:
-    """Verify the asynchronous HTTP execution path end to end.
-    POST /solve -> Runner -> Dummy Engine -> COMPLETED -> GET result.
-    A short injected delay keeps the test fast and independent
-    of Dani's unfinished roster provider.
-    """
-
-    assignments = [
-        {
-            "employeeId": "E001",
-            "date": "2026-03-02",
-            "shiftType": "D",
-        }
-    ]
-
-    engine = DummySolverEngine(
-        roster_provider=lambda: assignments,
-        delay_seconds=0.05,
-    )
-
-    monkeypatch.setattr(
-        main_module,
-        "select_engine",
-        lambda engine_type: engine.run,
-    )
-
+def test_http_solve_to_completed_result() -> None:
     payload = {
         "horizonId": "H-INTEGRATION-001",
-        "engineType": "dummy",
+        "solverId": "greedy",
+        "timeLimitSec": 5,
         "instance": {
             "instanceId": "M-INTEGRATION-001",
             "horizon": {
                 "start": "2026-03-02",
-                "days": 7,
+                "days": 1,
             },
-            "shiftTypes": [],
+            "shiftTypes": [
+                {"code": "D", "start": "08:00", "durationMin": 480, "night": False}
+            ],
             "skills": [],
-            "employees": [],
-            "demand": [],
+            "employees": [
+                {"id": "E001", "contractHoursPerWeek": 40, "skills": [], "allowedShiftTypes": [], "unavailable": []}
+            ],
+            "demand": [
+                {"date": "2026-03-02", "shiftType": "D", "skill": None, "min": 1, "max": 1}
+            ],
             "requests": [],
             "rules": [],
         },
@@ -183,10 +160,10 @@ def test_http_solve_to_completed_result(
             assert status_response.status_code == 200
             status = status_response.json()["status"]
 
-            if status == "completed":
+            if status == "DONE":
                 break
 
-            assert status in ("accepted", "running")
+            assert status in ("QUEUED", "RUNNING")
             assert monotonic() < deadline
             sleep(0.01)
 
@@ -199,8 +176,10 @@ def test_http_solve_to_completed_result(
     body = result_response.json()
 
     assert body["runId"] == run_id
-    assert body["status"] == "completed"
-    assert body["result"] == assignments
+    assert body["status"] == "FEASIBLE"
+    assert body["result"]["assignments"] == [
+        {"employeeId": "E001", "date": "2026-03-02", "shiftType": "D"}
+    ]
     assert body["startedAt"] is not None
     assert body["finishedAt"] is not None
     assert "result" not in status_response.json()

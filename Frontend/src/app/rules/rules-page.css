@@ -263,3 +263,8 @@ legend {
         grid-column: 1 / -1;
     }
 }
+
+.target-rule {
+    background: var(--color-primary-soft);
+    box-shadow: inset 3px 0 0 var(--color-primary);
+}

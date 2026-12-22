@@ -20,3 +20,8 @@
 .confirm-dialog .actions {
     justify-content: flex-end;
 }
+
+.target-row {
+    background: var(--color-primary-soft);
+    box-shadow: inset 3px 0 0 var(--color-primary);
+}

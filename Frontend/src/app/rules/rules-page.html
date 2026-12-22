@@ -84,7 +84,9 @@
         </thead>
         <tbody>
             @for (rule of rules(); track rule.id) {
-            <tr [class.inactive-rule]="!rule.isActive">
+            <tr [id]="'rule-' + rule.id"
+                [class.inactive-rule]="!rule.isActive"
+                [class.target-rule]="targetRuleId() === rule.id">
                 <td>
                     <strong>{{ findType(rule.typeCode)?.code || rule.typeCode }}</strong>
                     <span class="rule-name">{{ findType(rule.typeCode)?.name }}</span>

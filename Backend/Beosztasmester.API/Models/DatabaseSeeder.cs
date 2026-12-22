@@ -61,6 +61,24 @@ public static class DatabaseSeeder
             CreateSeedEmployee("Tóth Gábor", internalMedicine.Id, 32, 4, Guid.Parse("a0000000-0000-4000-8000-000000000004")),
             CreateSeedEmployee("Varga Zsófia", internalMedicine.Id, 40, 5, Guid.Parse("a0000000-0000-4000-8000-000000000005")),
             CreateSeedEmployee("Horváth Bence", internalMedicine.Id, 32, 6, Guid.Parse("a0000000-0000-4000-8000-000000000006")),
+            CreateSeedEmployee("Fekete Márton", internalMedicine.Id, 40, 7),
+            CreateSeedEmployee("Juhász Katalin", internalMedicine.Id, 32, 8),
+            CreateSeedEmployee("Simon Dávid", internalMedicine.Id, 40, 9),
+            CreateSeedEmployee("Fodor Emese", internalMedicine.Id, 32, 10),
+            CreateSeedEmployee("Balogh András", internalMedicine.Id, 40, 11),
+            CreateSeedEmployee("Papp Lilla", internalMedicine.Id, 32, 12),
+            CreateSeedEmployee("Takács Zoltán", internalMedicine.Id, 40, 13),
+            CreateSeedEmployee("Erős Nóra", internalMedicine.Id, 32, 14),
+            CreateSeedEmployee("Barta Gergő", internalMedicine.Id, 40, 15),
+            CreateSeedEmployee("Halász Réka", internalMedicine.Id, 32, 16),
+            CreateSeedEmployee("Máté Boglárka", internalMedicine.Id, 40, 17),
+            CreateSeedEmployee("Pintér Ádám", internalMedicine.Id, 32, 18),
+            CreateSeedEmployee("Sipos Eszter", internalMedicine.Id, 40, 19),
+            CreateSeedEmployee("Gál Bence", internalMedicine.Id, 32, 20),
+            CreateSeedEmployee("Fehér Dóra", internalMedicine.Id, 40, 21),
+            CreateSeedEmployee("Kocsis Levente", internalMedicine.Id, 32, 22),
+            CreateSeedEmployee("Farkas Tamás", internalMedicine.Id, 40, 23),
+            CreateSeedEmployee("Ács Viktória", internalMedicine.Id, 32, 24),
             CreateSeedEmployee("Balogh László", emergencyDepartment.Id, 40, 7),
             CreateSeedEmployee("Farkas Judit", surgicalDepartment.Id, 32, 8),
             CreateSeedEmployee("Kiss Máté", intensiveCareUnit.Id, 40, 9),
@@ -91,7 +109,7 @@ public static class DatabaseSeeder
         context.EmployeeCompetencies.AddRange(employeeCompetencies);
 
         var baseDate = GetNextMonday(DateTime.UtcNow.Date);
-        var horizons = Enumerable.Range(0, 5)
+        var horizons = Enumerable.Range(0, 8)
             .Select(index => new Horizon
             {
                 DepartmentId = internalMedicine.Id,
@@ -103,7 +121,7 @@ public static class DatabaseSeeder
         context.Horizons.AddRange(horizons);
         await context.SaveChangesAsync(cancellationToken);
 
-        var rosterVersions = Enumerable.Range(0, 5)
+        var rosterVersions = Enumerable.Range(0, horizons.Length)
             .Select(index => new RosterVersion
             {
                 HorizonId = horizons[index].Id,
@@ -122,7 +140,7 @@ public static class DatabaseSeeder
                 EmployeeId = employees[index].Id,
                 Date = baseDate.AddDays(index + 1),
                 Type = "SHIFT_PREFERENCE",
-                ShiftTypeId = shiftTypes[index].Id,
+                ShiftTypeId = internalMedicineShiftTypes[index % internalMedicineShiftTypes.Length].Id,
                 Priority = index + 1,
                 Status = "Pending"
             })
@@ -141,19 +159,7 @@ public static class DatabaseSeeder
             .ToArray();
         context.Unavailabilities.AddRange(unavailabilities);
 
-        var rules = Enumerable.Range(0, 5)
-            .Select(index => new Rule
-            {
-                DepartmentId = internalMedicine.Id,
-                TypeCode = $"MAX_CONSECUTIVE_NIGHTS_{index + 1}",
-                Scope = "Department",
-                IsHard = index < 3,
-                Weight = 10 + index,
-                ParametersJson = """{"max":3}""",
-                IsActive = true
-            })
-            .ToArray();
-        context.Rules.AddRange(rules);
+        await EnsureDemoRulesAsync(context, internalMedicine.Id, cancellationToken);
 
         var internalMedicineEmployees = employees
             .Where(employee => employee.DepartmentId == internalMedicine.Id)
@@ -392,6 +398,7 @@ public static class DatabaseSeeder
         }
 
         await EnsureDemoEmployeesAsync(context, internalMedicine.Id, cancellationToken);
+        await EnsureDemoRulesAsync(context, internalMedicine.Id, cancellationToken);
         await RepairSeedShiftTypesAsync(context, internalMedicine.Id, cancellationToken);
 
         var shiftTypes = await context.ShiftTypes
@@ -411,7 +418,7 @@ public static class DatabaseSeeder
             .Where(horizon => horizon.DepartmentId == internalMedicine.Id)
             .ToListAsync(cancellationToken);
         var activeHorizons = new List<Horizon>();
-        for (var index = 0; index < 5; index++)
+        for (var index = 0; index < 8; index++)
         {
             var startDate = firstStartDate.AddDays(index * 7);
             var endDate = startDate.AddDays(27);
@@ -440,6 +447,62 @@ public static class DatabaseSeeder
         await EnsureDemoDemandAsync(context, internalMedicine.Id, activeHorizons, standardShifts, cancellationToken);
     }
 
+    private static async Task EnsureDemoRulesAsync(
+        DataContext context,
+        Guid departmentId,
+        CancellationToken cancellationToken)
+    {
+        var desiredRules = new[]
+        {
+            (TypeCode: "COVERAGE", IsHard: true, Weight: 0, Parameters: "{}"),
+            (TypeCode: "MIN_REST_HOURS", IsHard: true, Weight: 0, Parameters: """{"hours":11}"""),
+            (TypeCode: "MAX_CONSECUTIVE_WORK_DAYS", IsHard: true, Weight: 0, Parameters: """{"max":6}"""),
+            (TypeCode: "MAX_CONSECUTIVE_NIGHTS", IsHard: true, Weight: 0, Parameters: """{"max":3}"""),
+            (TypeCode: "MAX_HOURS", IsHard: true, Weight: 0, Parameters: """{"period":"week","contractFactor":1}"""),
+            (TypeCode: "MIN_DAYS_OFF", IsHard: true, Weight: 0, Parameters: """{"days":4}"""),
+            (TypeCode: "EMPLOYEE_REQUESTS", IsHard: false, Weight: 4, Parameters: "{}"),
+            (TypeCode: "WORKLOAD_EVENNESS", IsHard: false, Weight: 1, Parameters: "{}"),
+            (TypeCode: "FAIR_NIGHT_DISTRIBUTION", IsHard: false, Weight: 3, Parameters: "{}"),
+            (TypeCode: "FAIR_WEEKEND_DISTRIBUTION", IsHard: false, Weight: 2, Parameters: "{}"),
+            (TypeCode: "OVER_COVERAGE", IsHard: false, Weight: 1, Parameters: "{}")
+        };
+
+        var existingCodes = (await context.Rules
+                .IgnoreQueryFilters()
+                .Where(rule => rule.DepartmentId == departmentId)
+                .ToListAsync(cancellationToken))
+            .Where(rule => rule.DeletedAtUtc is null)
+            .Select(rule => rule.TypeCode)
+            .ToHashSet(StringComparer.OrdinalIgnoreCase);
+
+        foreach (var desired in desiredRules)
+        {
+            // The legacy seeder created MAX_CONSECUTIVE_NIGHTS_1..5; those rows
+            // already cover the canonical night rule.
+            var covered = existingCodes.Contains(desired.TypeCode) ||
+                desired.TypeCode == "MAX_CONSECUTIVE_NIGHTS" &&
+                existingCodes.Any(code => code.StartsWith("MAX_CONSECUTIVE_NIGHTS", StringComparison.OrdinalIgnoreCase));
+            if (covered)
+            {
+                continue;
+            }
+
+            context.Rules.Add(new Rule
+            {
+                DepartmentId = departmentId,
+                TypeCode = desired.TypeCode,
+                Scope = "Department",
+                IsHard = desired.IsHard,
+                Weight = desired.Weight,
+                ParametersJson = desired.Parameters,
+                IsActive = true
+            });
+            existingCodes.Add(desired.TypeCode);
+        }
+
+        await context.SaveChangesAsync(cancellationToken);
+    }
+
     private static async Task EnsureDemoEmployeesAsync(
         DataContext context,
         Guid departmentId,
@@ -452,7 +515,25 @@ public static class DatabaseSeeder
             (Name: "Szabó Eszter", LegacyName: "Employee 03", Hours: 40, Months: 3),
             (Name: "Tóth Gábor", LegacyName: "Employee 04", Hours: 32, Months: 4),
             (Name: "Varga Zsófia", LegacyName: "Employee 05", Hours: 40, Months: 5),
-            (Name: "Horváth Bence", LegacyName: "Employee 06", Hours: 32, Months: 6)
+            (Name: "Horváth Bence", LegacyName: "Employee 06", Hours: 32, Months: 6),
+            (Name: "Fekete Márton", LegacyName: "", Hours: 40, Months: 7),
+            (Name: "Juhász Katalin", LegacyName: "", Hours: 32, Months: 8),
+            (Name: "Simon Dávid", LegacyName: "", Hours: 40, Months: 9),
+            (Name: "Fodor Emese", LegacyName: "", Hours: 32, Months: 10),
+            (Name: "Balogh András", LegacyName: "", Hours: 40, Months: 11),
+            (Name: "Papp Lilla", LegacyName: "", Hours: 32, Months: 12),
+            (Name: "Takács Zoltán", LegacyName: "", Hours: 40, Months: 13),
+            (Name: "Erős Nóra", LegacyName: "", Hours: 32, Months: 14),
+            (Name: "Barta Gergő", LegacyName: "", Hours: 40, Months: 15),
+            (Name: "Halász Réka", LegacyName: "", Hours: 32, Months: 16),
+            (Name: "Máté Boglárka", LegacyName: "", Hours: 40, Months: 17),
+            (Name: "Pintér Ádám", LegacyName: "", Hours: 32, Months: 18),
+            (Name: "Sipos Eszter", LegacyName: "", Hours: 40, Months: 19),
+            (Name: "Gál Bence", LegacyName: "", Hours: 32, Months: 20),
+            (Name: "Fehér Dóra", LegacyName: "", Hours: 40, Months: 21),
+            (Name: "Kocsis Levente", LegacyName: "", Hours: 32, Months: 22),
+            (Name: "Farkas Tamás", LegacyName: "", Hours: 40, Months: 23),
+            (Name: "Ács Viktória", LegacyName: "", Hours: 32, Months: 24)
         };
         var employees = await context.Employees
             .IgnoreQueryFilters()
@@ -580,35 +661,42 @@ public static class DatabaseSeeder
             .IgnoreQueryFilters()
             .Where(demand => demand.DepartmentId == departmentId)
             .ToListAsync(cancellationToken);
-        var demandKeys = demands
-            .Select(demand => (Date: DateOnly.FromDateTime(demand.Date), demand.ShiftTypeId, demand.CompetencyId))
-            .ToHashSet();
+        var demandsByKey = demands
+            .GroupBy(demand => (Date: DateOnly.FromDateTime(demand.Date), demand.ShiftTypeId, demand.CompetencyId))
+            .ToDictionary(group => group.Key, group => group.First());
         var demandTemplates = await context.DemandTemplates
             .IgnoreQueryFilters()
             .Where(template => template.DepartmentId == departmentId)
             .ToListAsync(cancellationToken);
-        var templateKeys = demandTemplates
-            .Select(template => (template.DayOfWeek, template.ShiftTypeId, template.CompetencyId))
-            .ToHashSet();
+        var templatesByKey = demandTemplates
+            .GroupBy(template => (template.DayOfWeek, template.ShiftTypeId, template.CompetencyId))
+            .ToDictionary(group => group.Key, group => group.First());
 
         foreach (var shiftType in shiftTypes)
         {
             foreach (var dayOfWeek in Enum.GetValues<DayOfWeek>())
             {
-                if (!templateKeys.Add((dayOfWeek, shiftType.Id, null)))
+                var (minimum, maximum) = GetExpectedHeadcount(shiftType.Code, dayOfWeek);
+                if (templatesByKey.TryGetValue((dayOfWeek, shiftType.Id, (Guid?)null), out var template))
                 {
+                    if (template.DeletedAtUtc is null)
+                    {
+                        template.MinHeadcount = minimum;
+                        template.MaxHeadcount = maximum;
+                    }
                     continue;
                 }
 
-                var (minimum, maximum) = GetExpectedHeadcount(shiftType.Code, dayOfWeek);
-                context.DemandTemplates.Add(new DemandTemplate
+                var demandTemplate = new DemandTemplate
                 {
                     DepartmentId = departmentId,
                     DayOfWeek = dayOfWeek,
                     ShiftTypeId = shiftType.Id,
                     MinHeadcount = minimum,
                     MaxHeadcount = maximum
-                });
+                };
+                context.DemandTemplates.Add(demandTemplate);
+                templatesByKey[(dayOfWeek, shiftType.Id, null)] = demandTemplate;
             }
         }
 
@@ -618,22 +706,30 @@ public static class DatabaseSeeder
             {
                 foreach (var shiftType in shiftTypes)
                 {
-                    if (!demandKeys.Add((DateOnly.FromDateTime(date), shiftType.Id, null)))
-                    {
-                        continue;
-                    }
-
                     var (minimum, maximum) = GetExpectedHeadcount(
                         shiftType.Code,
                         date.DayOfWeek);
-                    context.Demands.Add(new Demand
+                    var key = (DateOnly.FromDateTime(date), shiftType.Id, (Guid?)null);
+                    if (demandsByKey.TryGetValue(key, out var existingDemand))
+                    {
+                        if (existingDemand.DeletedAtUtc is null)
+                        {
+                            existingDemand.MinHeadcount = minimum;
+                            existingDemand.MaxHeadcount = maximum;
+                        }
+                        continue;
+                    }
+
+                    var demand = new Demand
                     {
                         DepartmentId = departmentId,
                         Date = date,
                         ShiftTypeId = shiftType.Id,
                         MinHeadcount = minimum,
                         MaxHeadcount = maximum
-                    });
+                    };
+                    context.Demands.Add(demand);
+                    demandsByKey[key] = demand;
                 }
             }
         }
@@ -643,9 +739,14 @@ public static class DatabaseSeeder
 
     private static (int Minimum, int Maximum) GetExpectedHeadcount(string shiftCode, DayOfWeek dayOfWeek)
     {
-        var minimum = shiftCode == "D" && dayOfWeek is not (DayOfWeek.Saturday or DayOfWeek.Sunday)
-            ? 2
-            : 1;
+        var weekday = dayOfWeek is not (DayOfWeek.Saturday or DayOfWeek.Sunday);
+        var minimum = shiftCode switch
+        {
+            "D" => weekday ? 5 : 4,
+            "A" => 3,
+            "N" => 3,
+            _ => 2
+        };
         return (minimum, minimum + 1);
     }
 

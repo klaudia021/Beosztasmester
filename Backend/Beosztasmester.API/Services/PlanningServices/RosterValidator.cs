@@ -15,6 +15,18 @@ public interface IRosterValidator
         RosterChange change,
         IReadOnlyList<RuleConfiguration>? rules,
         RosterValidationContext context);
+
+    /// <summary>
+    /// Evaluates <paramref name="roster"/> in the scope of <paramref name="change"/>,
+    /// with the scope derived from the state before the change. This allows callers
+    /// to compare the same scoped window before and after a patch.
+    /// </summary>
+    RosterValidationResult ValidateChangeScope(
+        IReadOnlyList<RosterAssignment> roster,
+        IReadOnlyList<RosterAssignment> beforeRoster,
+        RosterChange change,
+        IReadOnlyList<RuleConfiguration>? rules,
+        RosterValidationContext context);
 }
 
 public sealed class RosterValidator(RuleTypeRegistry registry) : IRosterValidator
@@ -32,19 +44,47 @@ public sealed class RosterValidator(RuleTypeRegistry registry) : IRosterValidato
         RosterValidationContext context)
     {
         var effectiveRules = EffectiveRules(rules);
-        var oldShift = roster.FirstOrDefault(item =>
-            item.EmployeeId == change.EmployeeId && item.Date == change.Date)?.ShiftType;
+        var after = ApplyChange(roster, change);
+        var scope = BuildScope(roster, change, effectiveRules);
+        return Evaluate(after, effectiveRules, context, scope);
+    }
+
+    public RosterValidationResult ValidateChangeScope(
+        IReadOnlyList<RosterAssignment> roster,
+        IReadOnlyList<RosterAssignment> beforeRoster,
+        RosterChange change,
+        IReadOnlyList<RuleConfiguration>? rules,
+        RosterValidationContext context)
+    {
+        var effectiveRules = EffectiveRules(rules);
+        var scope = BuildScope(beforeRoster, change, effectiveRules);
+        return Evaluate(roster, effectiveRules, context, scope);
+    }
+
+    private static IReadOnlyList<RosterAssignment> ApplyChange(
+        IReadOnlyList<RosterAssignment> roster,
+        RosterChange change)
+    {
         var after = roster.Where(item =>
                 item.EmployeeId != change.EmployeeId || item.Date != change.Date)
             .ToList();
         if (!string.IsNullOrWhiteSpace(change.ShiftType))
             after.Add(new RosterAssignment(change.EmployeeId, change.Date, change.ShiftType));
+        return after;
+    }
 
+    private ValidationScope BuildScope(
+        IReadOnlyList<RosterAssignment> beforeRoster,
+        RosterChange change,
+        IReadOnlyList<RuleConfiguration> effectiveRules)
+    {
+        var oldShift = beforeRoster.FirstOrDefault(item =>
+            item.EmployeeId == change.EmployeeId && item.Date == change.Date)?.ShiftType;
         var maximumWindow = effectiveRules
             .Select(rule => registry.Find(rule.Type)?.MaxHorizonDays ?? 0)
             .DefaultIfEmpty(1)
             .Max();
-        var scope = new ValidationScope(
+        return new ValidationScope(
             change.EmployeeId,
             change.Date.AddDays(-maximumWindow),
             change.Date.AddDays(maximumWindow),
@@ -52,7 +92,6 @@ public sealed class RosterValidator(RuleTypeRegistry registry) : IRosterValidato
                 .Where(type => !string.IsNullOrWhiteSpace(type))
                 .Select(type => (change.Date, type!))
                 .ToHashSet());
-        return Evaluate(after, effectiveRules, context, scope);
     }
 
     private IReadOnlyList<RuleConfiguration> EffectiveRules(IReadOnlyList<RuleConfiguration>? rules)

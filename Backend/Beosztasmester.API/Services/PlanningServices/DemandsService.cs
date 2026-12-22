@@ -37,33 +37,33 @@ public class DemandsService : IDemandsService
             query = query.Where(d => d.Date <= DateTime.SpecifyKind(toDate.Value, DateTimeKind.Utc));
         }
 
-        return await query.Select(d => new DemandDto
-        {
-            Id = d.Id,
-            DepartmentId = d.DepartmentId,
-            Date = d.Date,
-            ShiftTypeId = d.ShiftTypeId,
-            RequiredSkillId = d.CompetencyId,
-            MinEmployees = d.MinHeadcount,
-            MaxEmployees = d.MaxHeadcount
-        }).ToListAsync();
+        return await query
+            .OrderBy(d => d.Date)
+            .ThenBy(d => d.ShiftType.StartTime)
+            .Select(d => new DemandDto
+            {
+                Id = d.Id,
+                DepartmentId = d.DepartmentId,
+                Date = d.Date,
+                ShiftTypeId = d.ShiftTypeId,
+                ShiftTypeCode = d.ShiftType.Code,
+                RequiredSkillId = d.CompetencyId,
+                RequiredSkillCode = d.Competency != null ? d.Competency.Code : null,
+                RequiredSkillName = d.Competency != null ? d.Competency.Name : null,
+                MinEmployees = d.MinHeadcount,
+                MaxEmployees = d.MaxHeadcount
+            }).ToListAsync();
     }
 
     public async Task<DemandDto?> GetDemandByIdAsync(Guid id)
     {
-        var d = await _dataContext.Demands.FirstOrDefaultAsync(item => item.Id == id);
+        var d = await _dataContext.Demands
+            .Include(item => item.ShiftType)
+            .Include(item => item.Competency)
+            .FirstOrDefaultAsync(item => item.Id == id);
         if (d == null) return null;
 
-        return new DemandDto
-        {
-            Id = d.Id,
-            DepartmentId = d.DepartmentId,
-            Date = d.Date,
-            ShiftTypeId = d.ShiftTypeId,
-            RequiredSkillId = d.CompetencyId,
-            MinEmployees = d.MinHeadcount,
-            MaxEmployees = d.MaxHeadcount
-        };
+        return ToDto(d);
     }
 
     public async Task<DemandDto> CreateDemandAsync(CreateDemandDto dto)
@@ -81,16 +81,13 @@ public class DemandsService : IDemandsService
         _dataContext.Demands.Add(demand);
         await _dataContext.SaveChangesAsync();
 
-        return new DemandDto
-        {
-            Id = demand.Id,
-            DepartmentId = demand.DepartmentId,
-            Date = demand.Date,
-            ShiftTypeId = demand.ShiftTypeId,
-            RequiredSkillId = demand.CompetencyId,
-            MinEmployees = demand.MinHeadcount,
-            MaxEmployees = demand.MaxHeadcount
-        };
+        var shiftType = await _dataContext.ShiftTypes
+            .FirstOrDefaultAsync(item => item.Id == demand.ShiftTypeId);
+        if (shiftType is not null) demand.ShiftType = shiftType;
+        demand.Competency = demand.CompetencyId is Guid skillId
+            ? await _dataContext.Competencies.FirstOrDefaultAsync(item => item.Id == skillId)
+            : null;
+        return ToDto(demand);
     }
 
     /// <summary>
@@ -99,6 +96,37 @@ public class DemandsService : IDemandsService
     public async Task<IEnumerable<DemandDto>> BulkUpsertDemandsAsync(Guid departmentId, List<CreateDemandDto> dtos)
     {
         var resultList = new List<DemandDto>();
+        var shiftCodes = await _dataContext.ShiftTypes
+            .Where(item => item.DepartmentId == departmentId)
+            .ToDictionaryAsync(item => item.Id, item => item.Code);
+        var competencies = await _dataContext.Competencies
+            .ToDictionaryAsync(item => item.Id, item => new { item.Code, item.Name });
+
+        DemandDto Map(Demand demand)
+        {
+            string? skillCode = null;
+            string? skillName = null;
+            if (demand.CompetencyId is Guid skillId &&
+                competencies.TryGetValue(skillId, out var competency))
+            {
+                skillCode = competency.Code;
+                skillName = competency.Name;
+            }
+
+            return new DemandDto
+            {
+                Id = demand.Id,
+                DepartmentId = demand.DepartmentId,
+                Date = demand.Date,
+                ShiftTypeId = demand.ShiftTypeId,
+                ShiftTypeCode = shiftCodes.GetValueOrDefault(demand.ShiftTypeId),
+                RequiredSkillId = demand.CompetencyId,
+                RequiredSkillCode = skillCode,
+                RequiredSkillName = skillName,
+                MinEmployees = demand.MinHeadcount,
+                MaxEmployees = demand.MaxHeadcount
+            };
+        }
 
         foreach (var dto in dtos)
         {
@@ -114,17 +142,7 @@ public class DemandsService : IDemandsService
             {
                 existing.MinHeadcount = dto.MinEmployees;
                 existing.MaxHeadcount = dto.MaxEmployees;
-
-                resultList.Add(new DemandDto
-                {
-                    Id = existing.Id,
-                    DepartmentId = existing.DepartmentId,
-                    Date = existing.Date,
-                    ShiftTypeId = existing.ShiftTypeId,
-                    RequiredSkillId = existing.CompetencyId,
-                    MinEmployees = existing.MinHeadcount,
-                    MaxEmployees = existing.MaxHeadcount
-                });
+                resultList.Add(Map(existing));
             }
             else
             {
@@ -139,22 +157,27 @@ public class DemandsService : IDemandsService
                 };
 
                 _dataContext.Demands.Add(newDemand);
-                resultList.Add(new DemandDto
-                {
-                    Id = newDemand.Id,
-                    DepartmentId = newDemand.DepartmentId,
-                    Date = newDemand.Date,
-                    ShiftTypeId = newDemand.ShiftTypeId,
-                    RequiredSkillId = newDemand.CompetencyId,
-                    MinEmployees = newDemand.MinHeadcount,
-                    MaxEmployees = newDemand.MaxHeadcount
-                });
+                resultList.Add(Map(newDemand));
             }
         }
 
         await _dataContext.SaveChangesAsync();
         return resultList;
     }
+
+    private static DemandDto ToDto(Demand d) => new()
+    {
+        Id = d.Id,
+        DepartmentId = d.DepartmentId,
+        Date = d.Date,
+        ShiftTypeId = d.ShiftTypeId,
+        ShiftTypeCode = d.ShiftType?.Code,
+        RequiredSkillId = d.CompetencyId,
+        RequiredSkillCode = d.Competency?.Code,
+        RequiredSkillName = d.Competency?.Name,
+        MinEmployees = d.MinHeadcount,
+        MaxEmployees = d.MaxHeadcount
+    };
 
     public async Task<bool> DeleteDemandAsync(Guid id)
     {

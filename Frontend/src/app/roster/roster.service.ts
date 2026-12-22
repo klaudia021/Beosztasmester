@@ -7,6 +7,7 @@ import { SolverRunService } from './solver-run.service';
 import type {
   RosterVersion,
   RosterVersionSummary,
+  SolverId,
   SolverRunStatus,
   SolverRunStatusCode
 } from './solver-run.service';
@@ -15,6 +16,7 @@ export type { Assignment } from './roster.types';
 
 export interface HorizonSummary {
   id: string;
+  departmentId: string;
   start: string;
   end: string;
   orgUnitName: string;
@@ -27,6 +29,19 @@ export interface HorizonFilters {
   startDate?: string;
   endDate?: string;
   status?: HorizonSummary['status'];
+}
+
+export interface HorizonDemand {
+  id: string;
+  departmentId: string;
+  date: string;
+  shiftTypeId: string;
+  shiftTypeCode: string | null;
+  requiredSkillId: string | null;
+  requiredSkillCode: string | null;
+  requiredSkillName: string | null;
+  minEmployees: number;
+  maxEmployees: number | null;
 }
 
 export interface ObjectiveSample {
@@ -50,6 +65,7 @@ export class RosterService {
   readonly activeRunId = signal<string | null>(null);
   readonly activeHorizonId = signal<string | null>(null);
   readonly timeLimitSeconds = signal(120);
+  readonly solverId = signal<SolverId>('cpsat');
   readonly objectiveHistory = signal<ObjectiveSample[]>([]);
   readonly roster = signal<Assignment[] | null>(null);
   readonly isDemo = signal(false);
@@ -74,10 +90,20 @@ export class RosterService {
     return this.http.delete<void>(`${environment.apiUrl}/api/horizons/${horizonId}`);
   }
 
+  listDemands(departmentId: string, fromDate: string, toDate: string) {
+    return this.http.get<HorizonDemand[]>(`${environment.apiUrl}/api/demands`, {
+      params: { departmentId, fromDate, toDate }
+    });
+  }
+
   setTimeLimitSeconds(seconds: number): void {
     if (Number.isSafeInteger(seconds) && seconds > 0) {
       this.timeLimitSeconds.set(seconds);
     }
+  }
+
+  setSolverId(solverId: SolverId): void {
+    this.solverId.set(solverId);
   }
 
   generate(horizonId: string): void {
@@ -98,7 +124,7 @@ export class RosterService {
     this.refreshVersions(false);
 
     this.solverRunService
-      .startRun(horizonId, this.timeLimitSeconds())
+      .startRun(horizonId, this.timeLimitSeconds(), this.solverId())
       .pipe(takeUntilDestroyed(this.destroyRef))
       .subscribe({
         next: response => {

@@ -29,6 +29,9 @@ namespace Beosztasmester.Migrations
                         .HasColumnType("uuid")
                         .HasDefaultValueSql("gen_random_uuid()");
 
+                    b.Property<string>("Comment")
+                        .HasColumnType("text");
+
                     b.Property<DateTime>("Date")
                         .HasColumnType("timestamp with time zone");
 
@@ -506,6 +509,9 @@ namespace Beosztasmester.Migrations
 
                     b.Property<double?>("BestObjective")
                         .HasColumnType("double precision");
+
+                    b.Property<string>("ConflictsJson")
+                        .HasColumnType("text");
 
                     b.Property<DateTime?>("DeletedAtUtc")
                         .HasColumnType("timestamp with time zone");

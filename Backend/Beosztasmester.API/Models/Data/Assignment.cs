@@ -19,6 +19,7 @@ namespace Beosztasmester.Models.Data
         [ForeignKey(nameof(ShiftTypeId))]
         public ShiftType ShiftType { get; set; } = null!;
         public bool IsLocked { get; set; }
+        public string? Comment { get; set; }
         public string Source { get; set; } = "Solver"; //Solver, Manual
 
     }

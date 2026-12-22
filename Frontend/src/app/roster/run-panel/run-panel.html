@@ -15,6 +15,17 @@
 
     <div class="run-controls">
         <div class="field">
+            <label for="solver-engine">Engine</label>
+            <select
+                id="solver-engine"
+                [value]="solverId()"
+                [disabled]="isBusy()"
+                (change)="onSolverChange($event)">
+                <option value="cpsat">CP-SAT (optimizer)</option>
+                <option value="greedy">Greedy (fast baseline)</option>
+            </select>
+        </div>
+        <div class="field">
             <label for="solver-time-limit">Time limit</label>
             <select
                 id="solver-time-limit"
