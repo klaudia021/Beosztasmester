@@ -100,6 +100,7 @@ public sealed class RosterValidator(RuleTypeRegistry registry) : IRosterValidato
         var configuredKeys = configured.Select(rule => registry.Find(rule.Type)?.Key)
             .Where(key => key is not null).ToHashSet(StringComparer.OrdinalIgnoreCase);
         var defaults = registry.Definitions
+            .Where(definition => definition.IsActiveByDefault)
             .Where(definition => !configuredKeys.Contains(definition.Key))
             .Select(definition => new RuleConfiguration(
                 definition.Key,

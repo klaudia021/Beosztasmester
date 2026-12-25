@@ -417,7 +417,7 @@ a {
 
 .roster-editor .roster-ag-grid .shift-night {
     background-color: #333;
-    color: white;
+    color: #000;
 }
 
 .roster-editor .roster-ag-grid .shift-off {

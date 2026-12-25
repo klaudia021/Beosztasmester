@@ -42,6 +42,7 @@ public partial class Program
         builder.Services.AddScoped<IUnavailabilitiesService, UnavailabilitiesService>();
 
         builder.Services.AddScoped<IIntegrationService, IntegrationService>();
+        builder.Services.AddScoped<IAuditService, AuditService>();
 
         builder.Services.AddScoped<IDemandsService, DemandsService>();
         builder.Services.AddScoped<IRostersService, RostersService>();

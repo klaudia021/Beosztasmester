@@ -65,8 +65,8 @@
 <section class="card table-wrap">
     <div class="section-heading">
         <div>
-            <h2>Configured rules</h2>
-            <p class="muted">Descriptions are rendered from the selected type's catalog template.</p>
+            <h2>All rules</h2>
+            <p class="muted">Every registered rule type is listed; newly shown types use catalog defaults. Descriptions are rendered from the selected type's catalog template.</p>
         </div>
     </div>
     @if (rules().length) {
@@ -107,7 +107,7 @@
         </tbody>
     </table>
     } @else {
-    <p class="muted empty">No rules have been configured for this organizational unit.</p>
+    <p class="muted empty">No rules are available for this organizational unit.</p>
     }
 </section>
 } @else {

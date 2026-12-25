@@ -201,6 +201,25 @@ export class RosterService {
       });
   }
 
+  /**
+   * Opens a specific saved version in the roster grid, used by the version
+   * history / compare pages' "Open" action.
+   */
+  openRosterVersion(horizonId: string, versionId: string): void {
+    this.stopPolling();
+    this.activeHorizonId.set(horizonId);
+    this.activeRunId.set(null);
+    this.status.set('idle');
+    this.latestRun.set(null);
+    this.objectiveHistory.set([]);
+    this.roster.set(null);
+    this.isDemo.set(false);
+    this.runError.set(null);
+    this.refreshVersions(false);
+    this.selectRosterVersion(versionId);
+    this.scrollToVersionsSubject.next();
+  }
+
   private startPolling(runId: string): void {
     this.stopPolling();
     const stop$ = new Subject<void>();

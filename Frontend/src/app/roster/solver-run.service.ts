@@ -65,6 +65,8 @@ export interface RosterVersionSummary {
   createdBy: string;
   objectiveValue: number | null;
   source: string;
+  solverId?: string | null;
+  allowedTransitions?: string[];
 }
 
 export interface RosterVersionAssignment {

@@ -11,6 +11,7 @@ public interface IRuleTypeDefinition
     string ParameterSchema { get; }
     bool DefaultIsHard { get; }
     bool IsConfigurable { get; }
+    bool IsActiveByDefault { get; }
     string DescriptionHu { get; }
     string DescriptionEn { get; }
     int MaxHorizonDays { get; }
@@ -29,6 +30,7 @@ public abstract class RuleTypeDefinition : IRuleTypeDefinition
     public abstract string ParameterSchema { get; }
     public abstract bool DefaultIsHard { get; }
     public virtual bool IsConfigurable => false;
+    public virtual bool IsActiveByDefault => true;
     public abstract string DescriptionHu { get; }
     public virtual string DescriptionEn => Name;
     public virtual int MaxHorizonDays => 31;

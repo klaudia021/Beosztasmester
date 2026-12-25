@@ -56,11 +56,18 @@ namespace Beosztasmester.Migrations
 
                     b.HasKey("Id");
 
-                    b.HasIndex("EmployeeId");
-
-                    b.HasIndex("RosterVersionId");
+                    b.HasIndex("RosterVersionId")
+                        .HasDatabaseName("IX_Assignments_RosterVersionId");
 
                     b.HasIndex("ShiftTypeId");
+
+                    b.HasIndex("EmployeeId", "Date")
+                        .HasDatabaseName("IX_Assignments_EmployeeId_Date");
+
+                    b.HasIndex("RosterVersionId", "EmployeeId", "Date")
+                        .IsUnique()
+                        .HasDatabaseName("IX_Assignments_RosterVersionId_EmployeeId_Date")
+                        .HasFilter("\"DeletedAtUtc\" IS NULL");
 
                     b.ToTable("Assignments");
                 });
@@ -72,9 +79,16 @@ namespace Beosztasmester.Migrations
                         .HasColumnType("uuid")
                         .HasDefaultValueSql("gen_random_uuid()");
 
-                    b.Property<string>("ChangesJson")
+                    b.Property<string>("Action")
+                        .IsRequired()
+                        .HasColumnType("text");
+
+                    b.Property<string>("ChangeJson")
                         .IsRequired()
                         .HasColumnType("jsonb");
+
+                    b.Property<string>("Comment")
+                        .HasColumnType("text");
 
                     b.Property<DateTime?>("DeletedAtUtc")
                         .HasColumnType("timestamp with time zone");
@@ -86,10 +100,6 @@ namespace Beosztasmester.Migrations
                     b.Property<Guid>("EntityId")
                         .HasColumnType("uuid");
 
-                    b.Property<string>("Operation")
-                        .IsRequired()
-                        .HasColumnType("text");
-
                     b.Property<DateTime>("Timestamp")
                         .HasColumnType("timestamp with time zone");
 
@@ -97,6 +107,12 @@ namespace Beosztasmester.Migrations
                         .HasColumnType("uuid");
 
                     b.HasKey("Id");
+
+                    b.HasIndex("Timestamp")
+                        .HasDatabaseName("IX_AuditEntries_Timestamp");
+
+                    b.HasIndex("Entity", "EntityId")
+                        .HasDatabaseName("IX_AuditEntries_Entity_EntityId");
 
                     b.ToTable("AuditEntries");
                 });
@@ -414,7 +430,8 @@ namespace Beosztasmester.Migrations
 
                     b.HasKey("Id");
 
-                    b.HasIndex("HorizonId");
+                    b.HasIndex("HorizonId", "Status")
+                        .HasDatabaseName("IX_RosterVersions_HorizonId_Status");
 
                     b.ToTable("RosterVersions");
                 });

@@ -45,6 +45,50 @@ public sealed class RosterValidatorTests
     }
 
     [Fact]
+    public void PreviousVersionDeviationIsSilentWhenNoPublishedVersionExists()
+    {
+        var context = Context();
+        var roster = new[]
+        {
+            new RosterAssignment("e1", context.HorizonStart, "D"),
+            new RosterAssignment("e1", context.HorizonStart.AddDays(1), "N")
+        };
+
+        var result = CreateValidator().Validate(
+            roster,
+            IsolateRule("PREVIOUS_PUBLISHED_DEVIATION", "{}"),
+            context);
+
+        Assert.DoesNotContain(result.Violations,
+            item => item.RuleKey == "PREVIOUS_PUBLISHED_DEVIATION");
+    }
+
+    [Fact]
+    public void PreviousVersionDeviationOnlyRunsWhenConfigured()
+    {
+        var baseContext = Context();
+        var start = baseContext.HorizonStart;
+        var context = baseContext with
+        {
+            HasPreviousPublishedRoster = true,
+            PreviousPublishedRoster = [new RosterAssignment("e1", start, "D")]
+        };
+        var roster = new[] { new RosterAssignment("e1", start, "N") };
+        var validator = CreateValidator();
+
+        var defaultResult = validator.Validate(roster, [], context);
+        var configuredResult = validator.Validate(
+            roster,
+            IsolateRule("PREVIOUS_PUBLISHED_DEVIATION", "{}"),
+            context);
+
+        Assert.DoesNotContain(defaultResult.Violations,
+            item => item.RuleKey == "PREVIOUS_PUBLISHED_DEVIATION");
+        Assert.Contains(configuredResult.Violations,
+            item => item.RuleKey == "PREVIOUS_PUBLISHED_DEVIATION");
+    }
+
+    [Fact]
     public void MinimumRestUsesElapsedTimeAcrossNightShiftAndSpringDstTransition()
     {
         var context = Context() with

@@ -35,12 +35,18 @@ public class HorizonsService : IHorizonsService
     private readonly DataContext _dataContext;
     private readonly HttpClient _httpClient;
     private readonly ILogger<HorizonsService> _logger;
+    private readonly IAuditService _auditService;
 
-    public HorizonsService(DataContext dataContext, HttpClient httpClient, ILogger<HorizonsService> logger)
+    public HorizonsService(
+        DataContext dataContext,
+        HttpClient httpClient,
+        ILogger<HorizonsService> logger,
+        IAuditService auditService)
     {
         _dataContext = dataContext;
         _httpClient = httpClient;
         _logger = logger;
+        _auditService = auditService;
     }
 
     public async Task<HorizonResponseDto> CreateHorizonAsync(CreateHorizonRequestDto dto, CancellationToken cancellationToken)
@@ -246,7 +252,8 @@ public class HorizonsService : IHorizonsService
             .ToListAsync(cancellationToken);
 
         var draftVersionId = await _dataContext.RosterVersions
-            .Where(version => version.HorizonId == horizonId && version.Status.ToUpper() == "DRAFT")
+            .Where(version => version.HorizonId == horizonId &&
+                version.Status.ToUpper() == RosterVersionStatus.Draft)
             .OrderByDescending(version => version.VersionNumber)
             .Select(version => (Guid?)version.Id)
             .FirstOrDefaultAsync(cancellationToken);
@@ -652,6 +659,7 @@ public class HorizonsService : IHorizonsService
         var metadata = JsonSerializer.Serialize(new
         {
             quality,
+            solverId = solution.SolverId,
             solverStatus = solution.Status,
             bestObjective = solution.BestObjective,
             lowerBound = solution.LowerBound,
@@ -660,17 +668,35 @@ public class HorizonsService : IHorizonsService
         });
         var rosterVersion = new RosterVersion
         {
+            Id = Guid.NewGuid(),
             HorizonId = run.HorizonId,
             VersionNumber = maxVersionNumber + 1,
-            Status = "DRAFT",
-            CreatedBy = "solver",
+            Status = RosterVersionStatus.Draft,
+            CreatedBy = SolverDisplayName(solution.SolverId),
             CreatedDate = DateTime.UtcNow,
             ObjectiveValue = solution.BestObjective,
-            Source = "solver",
+            Source = solution.SolverId,
             SolutionMetadataJson = metadata
         };
         _dataContext.RosterVersions.Add(rosterVersion);
         await _dataContext.SaveChangesAsync(cancellationToken);
+        await _auditService.AddEntryAsync(
+            nameof(RosterVersion),
+            rosterVersion.Id,
+            "CREATE_VERSION",
+            null,
+            new
+            {
+                horizonId = rosterVersion.HorizonId,
+                versionNumber = rosterVersion.VersionNumber,
+                status = rosterVersion.Status,
+                source = rosterVersion.Source,
+                solverId = solution.SolverId,
+                runId = run.Id,
+                assignmentCount = assignments.Count
+            },
+            "Created from solver run",
+            cancellationToken);
 
         // Preserve locks from the latest previous draft so locked cells stay
         // locked on the resulting version.
@@ -687,28 +713,58 @@ public class HorizonsService : IHorizonsService
                 .Include(assignment => assignment.ShiftType)
                 .ToListAsync(cancellationToken)
             : new List<Assignment>();
-        var lockedByKey = lockedAssignments
+        var lockedByCell = lockedAssignments
             .GroupBy(assignment => (
                 assignment.EmployeeId,
-                DateOnly.FromDateTime(assignment.Date),
-                assignment.ShiftType.Code.ToUpperInvariant()))
-            .ToDictionary(group => group.Key, group => group.First().Comment);
+                DateOnly.FromDateTime(assignment.Date)))
+            .ToDictionary(group => group.Key, group => group.First());
+        var writtenLockedCells = new HashSet<(Guid EmployeeId, DateOnly Date)>();
 
         foreach (var assignment in assignments)
         {
-            var key = (
-                assignment.EmployeeId,
-                assignment.Date,
-                assignment.ShiftTypeCode.ToUpperInvariant());
-            var isLocked = lockedByKey.TryGetValue(key, out var lockedComment);
+            var cell = (assignment.EmployeeId, assignment.Date);
+            if (lockedByCell.TryGetValue(cell, out var locked))
+            {
+                writtenLockedCells.Add(cell);
+                _dataContext.Assignments.Add(new Assignment
+                {
+                    RosterVersionId = rosterVersion.Id,
+                    EmployeeId = assignment.EmployeeId,
+                    Date = ToUtcDate(assignment.Date),
+                    ShiftTypeId = locked.ShiftTypeId,
+                    IsLocked = true,
+                    Comment = locked.Comment,
+                    Source = "solver"
+                });
+                continue;
+            }
+
             _dataContext.Assignments.Add(new Assignment
             {
                 RosterVersionId = rosterVersion.Id,
                 EmployeeId = assignment.EmployeeId,
                 Date = ToUtcDate(assignment.Date),
                 ShiftTypeId = shiftsByCode[assignment.ShiftTypeCode].Id,
-                IsLocked = isLocked,
-                Comment = isLocked ? lockedComment : null,
+                IsLocked = false,
+                Comment = null,
+                Source = "solver"
+            });
+        }
+
+        // A locked cell is fixed: even if the solver omitted it, keep it on the
+        // resulting draft version.
+        foreach (var locked in lockedAssignments)
+        {
+            var cell = (locked.EmployeeId, DateOnly.FromDateTime(locked.Date));
+            if (writtenLockedCells.Contains(cell)) continue;
+            _dataContext.Assignments.Add(new Assignment
+            {
+                RosterVersionId = rosterVersion.Id,
+                EmployeeId = locked.EmployeeId,
+                Date = ToUtcDate(DateOnly.FromDateTime(locked.Date)),
+                ShiftTypeId = locked.ShiftTypeId,
+                IsLocked = true,
+                Comment = locked.Comment,
                 Source = "solver"
             });
         }
@@ -773,7 +829,12 @@ public class HorizonsService : IHorizonsService
                 GetOptionalDouble(solutionElement, "bestBound") ??
                 GetOptionalDouble(response, "lowerBound") ??
                 GetOptionalDouble(response, "bestBound"),
-            solutionElement.GetRawText());
+            solutionElement.GetRawText(),
+            NormalizeSolverId(
+                GetOptionalString(solutionElement, "solverId") ??
+                GetOptionalString(response, "solverId") ??
+                GetOptionalString(response, "engineType") ??
+                "cpsat"));
         return true;
     }
 
@@ -1222,6 +1283,24 @@ public class HorizonsService : IHorizonsService
         exception is HttpRequestException or TaskCanceledException or OperationCanceledException or
             InvalidDataException or JsonException or FormatException or NotSupportedException;
 
+    private static string NormalizeSolverId(string? solverId)
+    {
+        var normalized = (solverId ?? string.Empty).Trim().ToLowerInvariant();
+        return normalized switch
+        {
+            "greedy" or "greedy-baseline" => "greedy",
+            "cpsat" or "cp-sat" or "cp_sat" or "ortools" => "cpsat",
+            _ => "cpsat"
+        };
+    }
+
+    private static string SolverDisplayName(string solverId) => solverId switch
+    {
+        "greedy" => "Greedy",
+        "cpsat" => "CP-SAT",
+        _ => "Solver"
+    };
+
     private sealed record ParsedAssignment(Guid EmployeeId, DateOnly Date, string ShiftTypeCode);
 
     private sealed record SolverSolution(
@@ -1229,5 +1308,6 @@ public class HorizonsService : IHorizonsService
         string Status,
         double? BestObjective,
         double? LowerBound,
-        string RawSolution);
+        string RawSolution,
+        string SolverId);
 }

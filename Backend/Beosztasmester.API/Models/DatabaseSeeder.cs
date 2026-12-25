@@ -126,7 +126,7 @@ public static class DatabaseSeeder
             {
                 HorizonId = horizons[index].Id,
                 VersionNumber = 1,
-                Status = index == 0 ? "Draft" : "Published",
+                Status = index == 0 ? "DRAFT" : "PUBLISHED",
                 CreatedBy = "Seeder",
                 CreatedDate = DateTime.UtcNow,
                 ObjectiveValue = 100 + index
@@ -182,9 +182,9 @@ public static class DatabaseSeeder
             {
                 Entity = nameof(Employee),
                 EntityId = employees[index - 1].Id,
-                Operation = "Seed",
+                Action = "SEED",
                 UserId = Guid.NewGuid(),
-                ChangesJson = """{"source":"dummy seed data"}"""
+                ChangeJson = """{"source":"dummy seed data"}"""
             })
             .ToArray();
         context.AuditEntries.AddRange(auditEntries);

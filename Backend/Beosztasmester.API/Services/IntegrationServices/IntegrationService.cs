@@ -45,7 +45,7 @@ public class IntegrationService : IIntegrationService
             .Where(a => a.DeletedAtUtc == null &&
                 a.EmployeeId == employee.Id &&
                 a.RosterVersion.DeletedAtUtc == null &&
-                a.RosterVersion.Status == "Published")
+                a.RosterVersion.Status.ToUpper() == "PUBLISHED")
             .ToListAsync();
 
         var sb = new StringBuilder();
@@ -84,7 +84,6 @@ public class IntegrationService : IIntegrationService
             .FirstOrDefaultAsync(v => v.Id == versionId);
 
         if (version == null) return null;
-
         var assignments = await _dataContext.Assignments
             .IgnoreQueryFilters()
             .Include(a => a.Employee)

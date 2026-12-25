@@ -64,6 +64,11 @@ public sealed record RosterValidationContext
         new Dictionary<string, RosterShiftType>(StringComparer.OrdinalIgnoreCase);
     public IReadOnlyList<CoverageDemand> Demand { get; init; } = [];
     public IReadOnlyList<EmployeeRequest> Requests { get; init; } = [];
+    /// <summary>
+    /// True when the horizon has an earlier PUBLISHED roster version. S7 deviation
+    /// penalties only apply in that case; a draft-only horizon has no baseline.
+    /// </summary>
+    public bool HasPreviousPublishedRoster { get; init; }
     public IReadOnlyList<RosterAssignment> PreviousPublishedRoster { get; init; } = [];
     public IReadOnlyDictionary<string, IReadOnlySet<string>> EmployeeGroups { get; init; } =
         new Dictionary<string, IReadOnlySet<string>>();
