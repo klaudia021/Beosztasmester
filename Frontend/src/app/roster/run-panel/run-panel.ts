@@ -1,5 +1,6 @@
 import { Component, computed, inject, signal } from '@angular/core';
 import { RosterService } from '../roster.service';
+import type { SolverId } from '../solver-run.service';
 
 type TimeLimitOption = '30' | '120' | '300' | 'custom';
 
@@ -11,6 +12,7 @@ type TimeLimitOption = '30' | '120' | '300' | 'custom';
 })
 export class RunPanel {
   readonly rosterService = inject(RosterService);
+  readonly solverId = this.rosterService.solverId;
   readonly timeLimitOption = signal<TimeLimitOption>('120');
   readonly customTimeLimitSeconds = signal(600);
   readonly isBusy = this.rosterService.isBusy;
@@ -45,6 +47,11 @@ export class RunPanel {
       return `${x},${y}`;
     }).join(' ');
   });
+
+  onSolverChange(event: Event): void {
+    const value = (event.currentTarget as HTMLSelectElement).value as SolverId;
+    this.rosterService.setSolverId(value);
+  }
 
   onTimeLimitChange(event: Event): void {
     const value = (event.currentTarget as HTMLSelectElement).value as TimeLimitOption;

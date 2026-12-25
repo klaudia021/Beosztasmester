@@ -14,6 +14,9 @@
 <section class="card" id="roster-versions" #rosterVersions>
     <div class="version-selector">
         <h2>Roster versions</h2>
+        <div class="toolbar">
+            <a class="btn btn-small" routerLink="/roster/versions">Open version history</a>
+        </div>
         <div class="field">
             <label for="roster-version">Roster version</label>
             <select
@@ -52,11 +55,58 @@
 @if (isInfeasible()) {
 <section class="card infeasibility-panel" aria-live="polite">
     <h2>Infeasibility explanation</h2>
-    <p>The solver found no feasible roster. Rule-conflict details are not available yet.</p>
+    @if (conflicts().length > 0) {
+    <p>The solver found no feasible roster. The following hard rules conflict:</p>
+    <ul class="conflict-list">
+        @for (conflict of conflicts(); track $index) {
+        <li class="conflict-item">
+            <p class="conflict-message">{{ conflict.message }}</p>
+            <div class="conflict-links">
+                @if (conflict.departmentId) {
+                <a class="btn btn-small"
+                    [routerLink]="['/rules']"
+                    [queryParams]="conflict.ruleId
+                        ? { departmentId: conflict.departmentId, ruleId: conflict.ruleId }
+                        : { departmentId: conflict.departmentId }">
+                    {{ conflict.ruleId ? 'Open rule ' + (conflict.ruleTypeCode || conflict.rule) : 'Open rules for this unit' }}
+                </a>
+                }
+                @for (unavailability of conflict.unavailabilities; track unavailability.id) {
+                <a class="btn btn-small"
+                    [routerLink]="['/unavailabilities']"
+                    [queryParams]="{ employeeId: unavailability.employeeId, unavailabilityId: unavailability.id }">
+                    Unavailability: {{ unavailability.employeeName }} · {{ unavailability.from }} – {{ unavailability.to }}
+                </a>
+                }
+            </div>
+            @if (conflict.suggestedFix) {
+            <p class="muted conflict-fix"><strong>What to relax:</strong> {{ conflict.suggestedFix }}</p>
+            }
+        </li>
+        }
+    </ul>
+    } @else if (infeasibilityReasons().length > 0) {
+    <p>The solver found no feasible roster. The following hard rules conflict:</p>
+    <ul>
+        @for (reason of infeasibilityReasons(); track reason) {
+        <li>{{ reason }}</li>
+        }
+    </ul>
+    @if (suggestedFixes().length > 0) {
+    <h3>Suggested fixes</h3>
+    <ul>
+        @for (fix of suggestedFixes(); track fix) {
+        <li>{{ fix }}</li>
+        }
+    </ul>
+    }
+    } @else {
+    <p>The solver found no feasible roster. Rule-conflict details are not available for this run.</p>
+    }
 </section>
 } @else if (rosterService.roster()) {
 <section class="card">
-    <app-roster-grid [roster]="rosterService.roster" />
+    <app-roster-grid [version]="rosterService.selectedRosterVersion()" />
 </section>
 } @else if (rosterService.status() === 'CANCELLED') {
 <div class="empty">The run was cancelled without a saved partial roster.</div>

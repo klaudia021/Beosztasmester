@@ -40,6 +40,39 @@ public class DataContext : DbContext
             .Property(version => version.Source)
             .HasDefaultValue("manual");
 
+        modelBuilder.Entity<RosterVersion>()
+            .HasIndex(version => new { version.HorizonId, version.Status })
+            .HasDatabaseName("IX_RosterVersions_HorizonId_Status");
+
+        modelBuilder.Entity<Assignment>()
+            .HasIndex(assignment => assignment.RosterVersionId)
+            .HasDatabaseName("IX_Assignments_RosterVersionId");
+
+        modelBuilder.Entity<Assignment>()
+            .HasIndex(assignment => new { assignment.EmployeeId, assignment.Date })
+            .HasDatabaseName("IX_Assignments_EmployeeId_Date");
+
+        // One active assignment per cell (version, employee, date). The filtered
+        // unique index keeps soft-deleted history rows while enforcing the H2 shape.
+        modelBuilder.Entity<Assignment>()
+            .HasIndex(assignment => new
+            {
+                assignment.RosterVersionId,
+                assignment.EmployeeId,
+                assignment.Date
+            })
+            .IsUnique()
+            .HasFilter("\"DeletedAtUtc\" IS NULL")
+            .HasDatabaseName("IX_Assignments_RosterVersionId_EmployeeId_Date");
+
+        modelBuilder.Entity<AuditEntry>()
+            .HasIndex(entry => new { entry.Entity, entry.EntityId })
+            .HasDatabaseName("IX_AuditEntries_Entity_EntityId");
+
+        modelBuilder.Entity<AuditEntry>()
+            .HasIndex(entry => entry.Timestamp)
+            .HasDatabaseName("IX_AuditEntries_Timestamp");
+
         foreach (var entityType in modelBuilder.Model.GetEntityTypes())
         {
             if (typeof(ISoftDeletable).IsAssignableFrom(entityType.ClrType))

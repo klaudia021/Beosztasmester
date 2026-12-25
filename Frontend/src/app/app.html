@@ -5,7 +5,9 @@
         <nav class="nav">
             <div class="nav-group">
                 <p class="nav-heading">Planning</p>
-                <a routerLink="/roster" routerLinkActive="active">Roster</a>
+                <a routerLink="/roster" routerLinkActive="active"
+                    [routerLinkActiveOptions]="{ exact: true }">Roster</a>
+                <a routerLink="/roster/versions" routerLinkActive="active">Version history</a>
                 <a routerLink="/rules" routerLinkActive="active">Rules</a>
             </div>
 

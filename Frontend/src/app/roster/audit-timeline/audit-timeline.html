@@ -1,0 +1,61 @@
+<div class="audit-timeline">
+    <div class="audit-toolbar">
+        <div class="field">
+            <label for="audit-scope">Version</label>
+            <select id="audit-scope" [value]="scope()" (change)="selectScope($event)">
+                <option value="horizon">All versions in horizon</option>
+                @for (version of versions; track version.id) {
+                <option [value]="version.id">
+                    Version {{ version.versionNumber }} · {{ statusLabel(version.status) }}
+                </option>
+                }
+            </select>
+        </div>
+        <div class="field">
+            <label for="audit-action">Action type</label>
+            <select
+                id="audit-action"
+                [value]="actionFilter()"
+                (change)="selectActionFilter($event)">
+                <option value="ALL">All actions</option>
+                @for (action of availableActions(); track action) {
+                <option [value]="action">{{ actionLabel(action) }} ({{ action }})</option>
+                }
+            </select>
+        </div>
+    </div>
+
+    @if (loading()) {
+    <p class="muted">Loading audit timeline…</p>
+    } @else if (error()) {
+    <p class="alert alert-error" role="alert">{{ error() }}</p>
+    } @else if (visibleEntries().length === 0) {
+    <div class="empty">
+        {{ actionFilter() === 'ALL' ? 'No audit entries for this selection.' : 'No audit entries match this action type.' }}
+    </div>
+    } @else {
+    <ol class="audit-entries">
+        @for (entry of visibleEntries(); track entry.id) {
+        <li class="audit-entry">
+            <div class="audit-entry-header">
+                <span class="audit-action">{{ actionLabel(entry.action) }}</span>
+                <span class="badge">{{ entry.action }}</span>
+                @if (versionNumber(entry.entityId); as number) {
+                <span class="muted">Version {{ number }}</span>
+                }
+                <time class="audit-time" [attr.datetime]="entry.timestamp">
+                    {{ entry.timestamp | date:'medium' }}
+                </time>
+            </div>
+            <p class="audit-who">Who: <strong>{{ actorLabel(entry) }}</strong></p>
+            @if (changeSummary(entry); as summary) {
+            <p class="audit-what">What: {{ summary }}</p>
+            }
+            @if (entry.comment) {
+            <p class="audit-comment">Comment: {{ entry.comment }}</p>
+            }
+        </li>
+        }
+    </ol>
+    }
+</div>

@@ -1,0 +1,106 @@
+.version-actions {
+    display: flex;
+    flex-wrap: wrap;
+    justify-content: flex-end;
+    gap: var(--space-2);
+}
+
+.status-chip {
+    display: inline-block;
+    padding: 3px 10px;
+    border-radius: 999px;
+    font-size: 12px;
+    font-weight: 600;
+    white-space: nowrap;
+}
+
+.status-draft {
+    background: #edf0fd;
+    color: #2f49b8;
+}
+
+.status-pending-approval {
+    background: #fff4d6;
+    color: #8a5a00;
+}
+
+.status-published {
+    background: #e6f4ea;
+    color: #1e7b34;
+}
+
+.status-archived {
+    background: #eef0f3;
+    color: #4b5563;
+}
+
+.alert-success {
+    background: #e6f4ea;
+    border: 1px solid #b7e1c2;
+    color: #1e7b34;
+}
+
+.confirm-dialog {
+    max-width: 640px;
+    width: calc(100% - 32px);
+    padding: var(--space-5);
+    border: 1px solid var(--color-border);
+    border-radius: var(--radius);
+    box-shadow: 0 12px 32px rgba(16, 24, 40, 0.2);
+}
+
+.confirm-dialog::backdrop {
+    background: rgba(16, 24, 40, 0.35);
+}
+
+.confirm-dialog h3 {
+    margin: 0 0 var(--space-2);
+}
+
+.confirm-dialog h4 {
+    margin: var(--space-4) 0 var(--space-2);
+}
+
+.publish-validation,
+.notify-section {
+    margin-top: var(--space-3);
+}
+
+.violation-list,
+.notify-list {
+    margin: 0 0 var(--space-3);
+    padding-left: 20px;
+}
+
+.violation-item {
+    margin-bottom: var(--space-1);
+}
+
+.reason-field {
+    margin-top: var(--space-3);
+}
+
+.reason-field textarea {
+    padding: 9px 12px;
+    border: 1px solid var(--color-border);
+    border-radius: var(--radius);
+    font: inherit;
+    font-size: 14px;
+    resize: vertical;
+}
+
+.reason-field textarea:focus {
+    outline: none;
+    border-color: var(--color-primary);
+    box-shadow: 0 0 0 3px var(--color-primary-soft);
+}
+
+.publish-blocked {
+    margin: var(--space-3) 0 0;
+    font-size: 13px;
+    color: var(--color-muted);
+}
+
+.dialog-actions {
+    justify-content: flex-end;
+}

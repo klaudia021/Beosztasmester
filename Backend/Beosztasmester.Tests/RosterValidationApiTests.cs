@@ -100,6 +100,73 @@ public sealed class RosterValidationApiTests
     }
 
     [Fact]
+    public async Task ValidateDraftWithoutPublishedVersionDoesNotReportS7Deviation()
+    {
+        await using var factory = new RosterApiFactory();
+        using var client = factory.CreateClient();
+        Guid versionId;
+        using (var scope = factory.Services.CreateScope())
+        {
+            var db = scope.ServiceProvider.GetRequiredService<DataContext>();
+            var unit = new Department { Id = Guid.NewGuid(), Name = "Draft Only Unit" };
+            var employee = new Employee
+            {
+                Id = Guid.NewGuid(),
+                DepartmentId = unit.Id,
+                Name = "Draft Employee",
+                Status = "ACTIVE",
+                ContractHoursPerWeek = 40,
+                EntryDate = new DateTime(2020, 1, 1, 0, 0, 0, DateTimeKind.Utc)
+            };
+            var horizon = new Horizon
+            {
+                Id = Guid.NewGuid(),
+                DepartmentId = unit.Id,
+                StartDate = new DateTime(2026, 3, 1, 0, 0, 0, DateTimeKind.Utc),
+                EndDate = new DateTime(2026, 3, 28, 0, 0, 0, DateTimeKind.Utc)
+            };
+            var version = new RosterVersion
+            {
+                Id = Guid.NewGuid(),
+                HorizonId = horizon.Id,
+                VersionNumber = 1,
+                Status = "DRAFT",
+                CreatedDate = DateTime.UtcNow
+            };
+            versionId = version.Id;
+            var day = new ShiftType
+            {
+                Id = Guid.NewGuid(),
+                DepartmentId = unit.Id,
+                Code = "D",
+                StartTime = TimeSpan.FromHours(6),
+                EndTime = TimeSpan.FromHours(14),
+                DurationMinutes = 480
+            };
+            db.AddRange(unit, employee, horizon, version, day);
+            db.Assignments.Add(new Assignment
+            {
+                Id = Guid.NewGuid(),
+                RosterVersionId = version.Id,
+                EmployeeId = employee.Id,
+                Date = new DateTime(2026, 3, 1, 0, 0, 0, DateTimeKind.Utc),
+                ShiftTypeId = day.Id
+            });
+            await db.SaveChangesAsync();
+        }
+
+        using var response = await client.PostAsync(
+            $"/api/rosters/{versionId}/validate",
+            content: null);
+        response.EnsureSuccessStatusCode();
+        var result = await response.Content.ReadFromJsonAsync<JsonElement>();
+        Assert.DoesNotContain(result.GetProperty("violations").EnumerateArray(),
+            item => item.GetProperty("ruleCode").GetString() == "S7");
+        Assert.DoesNotContain(result.GetProperty("softViolations").EnumerateArray(),
+            item => item.GetProperty("ruleCode").GetString() == "S7");
+    }
+
+    [Fact]
     public async Task PatchUsesIncrementalValidationForChangedEmployeeAndCoverageCells()
     {
         await using var factory = new RosterApiFactory();

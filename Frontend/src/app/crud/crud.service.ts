@@ -18,8 +18,8 @@ export class CrudService {
         return `${environment.apiUrl}/api/${entity}`;
     }
 
-    list(entity: string): Observable<EntityRecord[]> {
-        return this.http.get<EntityRecord[]>(this.url(entity));
+    list(entity: string, filters?: Record<string, string>): Observable<EntityRecord[]> {
+        return this.http.get<EntityRecord[]>(this.url(entity), { params: filters });
     }
 
     get(entity: string, id: string): Observable<EntityRecord> {

@@ -10,10 +10,11 @@ namespace Beosztasmester.Models.Data
         public DateTime? DeletedAtUtc { get; set; }
         public string Entity { get; set; } = string.Empty;
         public Guid EntityId { get; set; }
-        public string Operation { get; set; } = string.Empty;
+        public string Action { get; set; } = string.Empty;
         public Guid UserId { get; set; }
         public DateTime Timestamp { get; set; } = DateTime.UtcNow;
         [Column(TypeName = "jsonb")]
-        public string ChangesJson { get; set; } = "{}";
+        public string ChangeJson { get; set; } = "{}";
+        public string? Comment { get; set; }
     }
 }

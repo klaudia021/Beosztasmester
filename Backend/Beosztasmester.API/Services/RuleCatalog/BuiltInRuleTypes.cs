@@ -497,12 +497,22 @@ public sealed class PreviousVersionDeviationRule : RuleTypeDefinition
     public override string Name => "Deviation from previous published roster";
     public override string ParameterSchema => """{"type":"object","properties":{},"additionalProperties":false}""";
     public override bool DefaultIsHard => false;
+    // S7 only makes sense as an explicit policy choice and requires a previous
+    // PUBLISHED baseline, so it is not injected as an implicit default rule.
+    public override bool IsActiveByDefault => false;
     public override string DescriptionHu => "Bünteti a korábbi publikált verziótól eltérő hozzárendeléseket.";
 
     public override IReadOnlyList<RosterRuleViolation> Evaluate(
         IReadOnlyList<RosterAssignment> roster, RuleConfiguration rule,
         RosterValidationContext context, ValidationScope? scope)
     {
+        // Without an earlier published version there is no baseline to deviate
+        // from, so a draft-only horizon must not receive S7 penalties.
+        if (!context.HasPreviousPublishedRoster && context.PreviousPublishedRoster.Count == 0)
+        {
+            return [];
+        }
+
         var previous = context.PreviousPublishedRoster
             .GroupBy(item => (item.EmployeeId, item.Date))
             .ToDictionary(group => group.Key, group => group.First().ShiftType);

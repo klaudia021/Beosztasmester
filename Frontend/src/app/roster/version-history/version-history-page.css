@@ -1,0 +1,19 @@
+.history-toolbar {
+    align-items: flex-end;
+}
+
+.history-toolbar .field {
+    min-width: 300px;
+    max-width: 640px;
+    flex: 1 1 300px;
+}
+
+.card h2 {
+    margin-top: 0;
+}
+
+#history-versions,
+#history-compare,
+#history-audit {
+    scroll-margin-top: var(--space-5);
+}

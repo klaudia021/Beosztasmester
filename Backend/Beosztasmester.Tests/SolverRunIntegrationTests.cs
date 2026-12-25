@@ -45,10 +45,16 @@ public sealed class SolverRunIntegrationTests
         Assert.False(status.RootElement.GetProperty("isDemo").GetBoolean());
         Assert.Equal("DRAFT", root.GetProperty("status").GetString());
         Assert.Equal(1, root.GetProperty("versionNumber").GetInt32());
-        Assert.Equal("solver", root.GetProperty("source").GetString());
+        Assert.Equal("cpsat", root.GetProperty("source").GetString());
+        Assert.Equal("CP-SAT", root.GetProperty("createdBy").GetString());
+        Assert.Equal("cpsat", root.GetProperty("solverId").GetString());
         Assert.Equal(12.5, root.GetProperty("objectiveValue").GetDouble());
         Assert.Contains(
             "\"quality\":\"OPTIMAL\"",
+            root.GetProperty("solutionMetadataJson").GetString()!,
+            StringComparison.Ordinal);
+        Assert.Contains(
+            "\"solverId\":\"cpsat\"",
             root.GetProperty("solutionMetadataJson").GetString()!,
             StringComparison.Ordinal);
         var assignment = Assert.Single(root.GetProperty("assignments").EnumerateArray());
@@ -58,6 +64,37 @@ public sealed class SolverRunIntegrationTests
         Assert.Equal("D", assignment.GetProperty("shiftTypeCode").GetString());
         Assert.False(assignment.GetProperty("isLocked").GetBoolean());
         Assert.Equal("solver", assignment.GetProperty("source").GetString());
+    }
+
+    [Fact]
+    public async Task SolvePersistsGreedyEngineIdentity()
+    {
+        await using var factory = new RosterApiFactory();
+        factory.Solver.SolverId = "greedy";
+        using var client = factory.CreateClient();
+        var fixture = await SeedAsync(factory);
+
+        var runId = await StartRunAsync(client, fixture.HorizonId);
+        using var statusResponse = await client.GetAsync($"/api/solver-runs/{runId}");
+        statusResponse.EnsureSuccessStatusCode();
+        using var status = JsonDocument.Parse(await statusResponse.Content.ReadAsStringAsync());
+        var versionId = status.RootElement.GetProperty("rosterVersionId").GetGuid();
+
+        using var rosterResponse = await client.GetAsync($"/api/rosters/{versionId}");
+        rosterResponse.EnsureSuccessStatusCode();
+        using var roster = JsonDocument.Parse(await rosterResponse.Content.ReadAsStringAsync());
+        Assert.Equal("greedy", roster.RootElement.GetProperty("source").GetString());
+        Assert.Equal("Greedy", roster.RootElement.GetProperty("createdBy").GetString());
+        Assert.Equal("greedy", roster.RootElement.GetProperty("solverId").GetString());
+
+        using var listResponse = await client.GetAsync(
+            $"/api/rosters/horizon/{fixture.HorizonId}");
+        listResponse.EnsureSuccessStatusCode();
+        using var list = JsonDocument.Parse(await listResponse.Content.ReadAsStringAsync());
+        var summary = Assert.Single(list.RootElement.EnumerateArray());
+        Assert.Equal("greedy", summary.GetProperty("source").GetString());
+        Assert.Equal("Greedy", summary.GetProperty("createdBy").GetString());
+        Assert.Equal("greedy", summary.GetProperty("solverId").GetString());
     }
 
     [Fact]
@@ -251,6 +288,8 @@ public sealed class FakeSolverState
     public bool NoLiveCounterpart { get; set; }
     public bool CancelReturnsPartial { get; set; }
     public bool WasCancelled { get; set; }
+    public string SolverId { get; set; } = "cpsat";
+    public string? LastSolveRequestJson { get; set; }
     public Guid EmployeeId { get; set; } = Guid.NewGuid();
     public string ShiftTypeCode { get; set; } = "D";
 }
@@ -266,7 +305,9 @@ internal sealed class FakeSolverHandler(FakeSolverState state) : HttpMessageHand
         var path = request.RequestUri!.AbsolutePath;
         if (request.Method == HttpMethod.Post && path == "/solve")
         {
-            using var json = JsonDocument.Parse(await request.Content!.ReadAsStringAsync(cancellationToken));
+            var payload = await request.Content!.ReadAsStringAsync(cancellationToken);
+            state.LastSolveRequestJson = payload;
+            using var json = JsonDocument.Parse(payload);
             var runId = json.RootElement.GetProperty("instance").GetProperty("instanceId").GetGuid();
             return JsonResponse(new { runId }, HttpStatusCode.Accepted);
         }
@@ -290,14 +331,17 @@ internal sealed class FakeSolverHandler(FakeSolverState state) : HttpMessageHand
                 var assignments = hasAssignments
                     ? new[] { new { employeeId = state.EmployeeId, date = "2026-03-01", shiftType = state.ShiftTypeCode } }
                     : Array.Empty<object>();
+                var isGreedy = state.SolverId == "greedy";
                 return JsonResponse(new
                 {
                     status = state.WasCancelled ? "cancelled" : "completed",
+                    solverId = state.SolverId,
                     result = new
                     {
-                        status = state.WasCancelled ? "FEASIBLE" : "OPTIMAL",
+                        solverId = state.SolverId,
+                        status = state.WasCancelled || isGreedy ? "FEASIBLE" : "OPTIMAL",
                         objective = state.WasCancelled ? (double?)null : 12.5,
-                        lowerBound = state.WasCancelled ? (double?)null : 12.5,
+                        lowerBound = state.WasCancelled || isGreedy ? (double?)null : 12.5,
                         assignments
                     }
                 });

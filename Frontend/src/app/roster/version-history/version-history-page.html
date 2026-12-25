@@ -1,0 +1,69 @@
+<header class="page-header">
+    <h1>Version history</h1>
+</header>
+
+<section class="card">
+    <div class="toolbar history-toolbar">
+        <div class="field">
+            <label for="history-horizon">Horizon</label>
+            <select
+                id="history-horizon"
+                [value]="selectedHorizonId()"
+                [disabled]="horizonsLoading() || horizons().length === 0"
+                (change)="onHorizonChange($event)">
+                @for (horizon of horizons(); track horizon.id) {
+                <option [value]="horizon.id">
+                    {{ horizon.start }} – {{ horizon.end }} · {{ horizon.orgUnitName }}
+                </option>
+                }
+            </select>
+        </div>
+        <button
+            class="btn btn-small"
+            type="button"
+            [disabled]="!selectedHorizonId() || versionsLoading()"
+            (click)="reloadVersions()">
+            Refresh
+        </button>
+    </div>
+    @if (horizonsLoading()) {
+    <p class="muted">Loading horizons…</p>
+    } @else if (horizonsError()) {
+    <p class="alert alert-error" role="alert">{{ horizonsError() }}</p>
+    } @else if (horizons().length === 0) {
+    <p class="muted">No horizons are available.</p>
+    }
+</section>
+
+@if (selectedHorizonId()) {
+<section class="card" id="history-versions">
+    <h2>Versions</h2>
+    @if (versionsLoading()) {
+    <p class="muted">Loading roster versions…</p>
+    } @else if (versionsError()) {
+    <p class="alert alert-error" role="alert">{{ versionsError() }}</p>
+    } @else {
+    <app-version-history
+        [horizonId]="selectedHorizonId()"
+        [versions]="versions()"
+        (changed)="onVersionsChanged()"
+        (compareRequested)="onCompareRequested($event)"
+        (auditRequested)="onAuditRequested($event)" />
+    }
+</section>
+
+<section class="card" id="history-compare">
+    <h2>Compare versions</h2>
+    <app-version-compare
+        [versions]="versions()"
+        [versionAId]="comparePair()?.versionAId ?? null"
+        [versionBId]="comparePair()?.versionBId ?? null" />
+</section>
+
+<section class="card" id="history-audit">
+    <h2>Audit timeline</h2>
+    <app-version-audit-timeline
+        [versions]="versions()"
+        [selectedVersionId]="auditVersionId()" />
+</section>
+}

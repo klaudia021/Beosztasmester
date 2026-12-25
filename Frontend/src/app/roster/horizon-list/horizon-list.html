@@ -62,11 +62,26 @@
         </thead>
         <tbody>
             @for (horizon of horizons(); track horizon.id) {
-            <tr>
+            <tr class="horizon-row"
+                [class.expanded]="expandedHorizonId() === horizon.id"
+                (click)="toggleHorizon(horizon)">
                 <td>
-                    <time [attr.datetime]="horizon.start">{{ horizon.start }}</time>
-                    –
-                    <time [attr.datetime]="horizon.end">{{ horizon.end }}</time>
+                    <div class="horizon-date-cell">
+                        <button
+                            class="expand-button"
+                            type="button"
+                            [attr.aria-expanded]="expandedHorizonId() === horizon.id"
+                            [attr.aria-controls]="'horizon-rules-' + horizon.id"
+                            [attr.aria-label]="(expandedHorizonId() === horizon.id ? 'Hide' : 'Show') + ' active rules for ' + horizon.start + ' to ' + horizon.end"
+                            (click)="toggleHorizon(horizon); $event.stopPropagation()">
+                            {{ expandedHorizonId() === horizon.id ? '▾' : '▸' }}
+                        </button>
+                        <span>
+                            <time [attr.datetime]="horizon.start">{{ horizon.start }}</time>
+                            –
+                            <time [attr.datetime]="horizon.end">{{ horizon.end }}</time>
+                        </span>
+                    </div>
                 </td>
                 <td>{{ durationLabel(horizon) }}</td>
                 <td>{{ horizon.orgUnitName }}</td>
@@ -84,7 +99,7 @@
                     }
                     </div>
                 </td>
-                <td class="actions-col">
+                <td class="actions-col" (click)="$event.stopPropagation()">
                     <div class="horizon-actions">
                     <app-job-trigger
                         [horizonId]="horizon.id"
@@ -102,6 +117,88 @@
                     </div>
                 </td>
             </tr>
+            @if (expandedHorizonId() === horizon.id) {
+            <tr class="rules-detail-row" [id]="'horizon-rules-' + horizon.id">
+                <td colspan="6">
+                    <div class="horizon-rules-panel">
+                        <h3>Active rules for {{ horizon.orgUnitName }} ({{ horizon.start }} – {{ horizon.end }})</h3>
+                        @if (rulesLoadingId() === horizon.id) {
+                        <p class="muted">Loading active rules…</p>
+                        } @else if (rulesError()) {
+                        <p class="alert alert-error" role="alert">{{ rulesError() }}</p>
+                        } @else if (activeRulesFor(horizon).length === 0) {
+                        <p class="muted">No active rules are configured for this organizational unit.</p>
+                        } @else {
+                        <table class="rules-summary-table">
+                            <thead>
+                                <tr>
+                                    <th>Rule</th>
+                                    <th>Severity</th>
+                                    <th>Weight</th>
+                                    <th>Scope</th>
+                                    <th>Description</th>
+                                </tr>
+                            </thead>
+                            <tbody>
+                                @for (rule of activeRulesFor(horizon); track rule.id) {
+                                <tr>
+                                    <td><strong>{{ ruleTypeLabel(rule) }}</strong></td>
+                                    <td>
+                                        <span class="badge" [class.severity-hard]="rule.isHard">
+                                            {{ rule.isHard ? 'Hard' : 'Soft' }}
+                                        </span>
+                                    </td>
+                                    <td>{{ rule.isHard ? '—' : rule.weight }}</td>
+                                    <td>{{ scopeLabel(rule) }}</td>
+                                    <td>{{ describeRule(rule) }}</td>
+                                </tr>
+                                }
+                            </tbody>
+                        </table>
+                        }
+                        <div class="coverage-requirements">
+                            <h3>Coverage requirements (H1)</h3>
+                            <p class="muted">
+                                H1 (Coverage) has no parameters of its own. Its minimum/maximum headcount and required
+                                competency for each date and shift come from the demand rows below.
+                            </p>
+                            @if (demandsLoadingId() === horizon.id) {
+                            <p class="muted">Loading coverage requirements…</p>
+                            } @else if (demandsError()) {
+                            <p class="alert alert-error" role="alert">{{ demandsError() }}</p>
+                            } @else if (demandsFor(horizon).length === 0) {
+                            <p class="muted">No demand rows are defined for this horizon.</p>
+                            } @else {
+                            <div class="demands-table-wrap">
+                                <table class="rules-summary-table">
+                                    <thead>
+                                        <tr>
+                                            <th>Date</th>
+                                            <th>Shift</th>
+                                            <th>Required competency</th>
+                                            <th>Minimum workers</th>
+                                            <th>Maximum workers</th>
+                                        </tr>
+                                    </thead>
+                                    <tbody>
+                                        @for (demand of demandsFor(horizon); track demand.id) {
+                                        <tr>
+                                            <td>{{ demand.date.slice(0, 10) }}</td>
+                                            <td>{{ demand.shiftTypeCode ?? demand.shiftTypeId }}</td>
+                                            <td>{{ competencyLabel(demand) }}</td>
+                                            <td>{{ demand.minEmployees }}</td>
+                                            <td>{{ demand.maxEmployees ?? '—' }}</td>
+                                        </tr>
+                                        }
+                                    </tbody>
+                                </table>
+                            </div>
+                            }
+                        </div>
+                    </div>
+                </td>
+            </tr>
+            }
             }
         </tbody>
     </table>

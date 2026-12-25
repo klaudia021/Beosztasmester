@@ -7,8 +7,28 @@ public class ValidationResultDto
     public List<RuleViolationDto> HardViolations { get; set; } = new();
     public List<RuleViolationDto> SoftViolations { get; set; } = new();
     public decimal TotalSoftPenalty { get; set; }
+    public decimal PenaltyDelta { get; set; }
     public List<SoftPenaltyDto> SoftPenaltyBreakdown { get; set; } = new();
     public List<CoverageGapDto> CoverageGaps { get; set; } = new();
+    public List<CoverageStatusDto> Coverage { get; set; } = new();
+    public List<RuleViolationDto> NewViolations { get; set; } = new();
+    public List<RuleViolationDto> ResolvedViolations { get; set; } = new();
+}
+
+public class PatchValidationResultDto : ValidationResultDto
+{
+    /// <summary>Full-roster validation after the patch, alongside the scoped delta above.</summary>
+    public ValidationResultDto? FullValidation { get; set; }
+}
+
+public class CoverageStatusDto
+{
+    public DateOnly Date { get; set; }
+    public string ShiftType { get; set; } = string.Empty;
+    public string? Skill { get; set; }
+    public int Required { get; set; }
+    public int? Maximum { get; set; }
+    public int Assigned { get; set; }
 }
 
 public class RuleViolationDto

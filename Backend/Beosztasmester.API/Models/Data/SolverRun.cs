@@ -12,6 +12,8 @@ public class SolverRun : ISoftDeletable
     public double? BestObjective { get; set; }
     public double? LowerBound { get; set; }
     public string? ErrorMessage { get; set; }
+    /// <summary>Structured solver conflicts for an infeasible run, stored as JSON.</summary>
+    public string? ConflictsJson { get; set; }
     public Guid? RosterVersionId { get; set; }
     public RosterVersion? RosterVersion { get; set; }
 

@@ -12,7 +12,7 @@ namespace Beosztasmester.Models.Data
         [ForeignKey(nameof(HorizonId))]
         public Horizon Horizon { get; set; } = null!;
         public int VersionNumber { get; set; }
-        public string Status { get; set; } = "Draft";
+        public string Status { get; set; } = "DRAFT";
         public string CreatedBy { get; set; } = string.Empty;
         public DateTime CreatedDate { get; set; }
         public double? ObjectiveValue { get; set; }

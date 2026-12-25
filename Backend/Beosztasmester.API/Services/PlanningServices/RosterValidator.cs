@@ -15,6 +15,18 @@ public interface IRosterValidator
         RosterChange change,
         IReadOnlyList<RuleConfiguration>? rules,
         RosterValidationContext context);
+
+    /// <summary>
+    /// Evaluates <paramref name="roster"/> in the scope of <paramref name="change"/>,
+    /// with the scope derived from the state before the change. This allows callers
+    /// to compare the same scoped window before and after a patch.
+    /// </summary>
+    RosterValidationResult ValidateChangeScope(
+        IReadOnlyList<RosterAssignment> roster,
+        IReadOnlyList<RosterAssignment> beforeRoster,
+        RosterChange change,
+        IReadOnlyList<RuleConfiguration>? rules,
+        RosterValidationContext context);
 }
 
 public sealed class RosterValidator(RuleTypeRegistry registry) : IRosterValidator
@@ -32,19 +44,47 @@ public sealed class RosterValidator(RuleTypeRegistry registry) : IRosterValidato
         RosterValidationContext context)
     {
         var effectiveRules = EffectiveRules(rules);
-        var oldShift = roster.FirstOrDefault(item =>
-            item.EmployeeId == change.EmployeeId && item.Date == change.Date)?.ShiftType;
+        var after = ApplyChange(roster, change);
+        var scope = BuildScope(roster, change, effectiveRules);
+        return Evaluate(after, effectiveRules, context, scope);
+    }
+
+    public RosterValidationResult ValidateChangeScope(
+        IReadOnlyList<RosterAssignment> roster,
+        IReadOnlyList<RosterAssignment> beforeRoster,
+        RosterChange change,
+        IReadOnlyList<RuleConfiguration>? rules,
+        RosterValidationContext context)
+    {
+        var effectiveRules = EffectiveRules(rules);
+        var scope = BuildScope(beforeRoster, change, effectiveRules);
+        return Evaluate(roster, effectiveRules, context, scope);
+    }
+
+    private static IReadOnlyList<RosterAssignment> ApplyChange(
+        IReadOnlyList<RosterAssignment> roster,
+        RosterChange change)
+    {
         var after = roster.Where(item =>
                 item.EmployeeId != change.EmployeeId || item.Date != change.Date)
             .ToList();
         if (!string.IsNullOrWhiteSpace(change.ShiftType))
             after.Add(new RosterAssignment(change.EmployeeId, change.Date, change.ShiftType));
+        return after;
+    }
 
+    private ValidationScope BuildScope(
+        IReadOnlyList<RosterAssignment> beforeRoster,
+        RosterChange change,
+        IReadOnlyList<RuleConfiguration> effectiveRules)
+    {
+        var oldShift = beforeRoster.FirstOrDefault(item =>
+            item.EmployeeId == change.EmployeeId && item.Date == change.Date)?.ShiftType;
         var maximumWindow = effectiveRules
             .Select(rule => registry.Find(rule.Type)?.MaxHorizonDays ?? 0)
             .DefaultIfEmpty(1)
             .Max();
-        var scope = new ValidationScope(
+        return new ValidationScope(
             change.EmployeeId,
             change.Date.AddDays(-maximumWindow),
             change.Date.AddDays(maximumWindow),
@@ -52,7 +92,6 @@ public sealed class RosterValidator(RuleTypeRegistry registry) : IRosterValidato
                 .Where(type => !string.IsNullOrWhiteSpace(type))
                 .Select(type => (change.Date, type!))
                 .ToHashSet());
-        return Evaluate(after, effectiveRules, context, scope);
     }
 
     private IReadOnlyList<RuleConfiguration> EffectiveRules(IReadOnlyList<RuleConfiguration>? rules)
@@ -61,6 +100,7 @@ public sealed class RosterValidator(RuleTypeRegistry registry) : IRosterValidato
         var configuredKeys = configured.Select(rule => registry.Find(rule.Type)?.Key)
             .Where(key => key is not null).ToHashSet(StringComparer.OrdinalIgnoreCase);
         var defaults = registry.Definitions
+            .Where(definition => definition.IsActiveByDefault)
             .Where(definition => !configuredKeys.Contains(definition.Key))
             .Select(definition => new RuleConfiguration(
                 definition.Key,
@@ -96,28 +136,45 @@ public sealed class RosterValidator(RuleTypeRegistry registry) : IRosterValidato
                 group.Sum(item => item.Penalty)))
             .OrderBy(item => item.RuleCode)
             .ToArray();
-        var gaps = rules.Select(rule => registry.Find(rule.Type))
-            .OfType<IRuleTypeDefinition>()
-            .Where(definition => definition.Code == "H1")
-            .SelectMany(_ => context.Demand)
-            .Where(demand => scope?.CoverageCells is null ||
-                             scope.CoverageCells.Contains((demand.Date, demand.ShiftType)))
-            .Select(demand =>
-            {
-                var assigned = roster.Count(item => item.Date == demand.Date &&
-                    item.ShiftType == demand.ShiftType &&
-                    (demand.Skill is null ||
-                     context.Employees.TryGetValue(item.EmployeeId, out var employee) &&
-                     employee.Skills.Contains(demand.Skill)));
-                return new CoverageGap(demand.Date, demand.ShiftType, demand.Skill, demand.Minimum, assigned);
-            })
-            .Where(gap => gap.Assigned < gap.Required)
+        var hasCoverageRule = rules
+            .Select(rule => registry.Find(rule.Type))
+            .Any(definition => definition?.Code == "H1");
+        var coverage = hasCoverageRule
+            ? context.Demand
+                .Where(demand => scope?.CoverageCells is null ||
+                                 scope.CoverageCells.Contains((demand.Date, demand.ShiftType)))
+                .Select(demand =>
+                {
+                    var assigned = roster.Count(item => item.Date == demand.Date &&
+                        item.ShiftType == demand.ShiftType &&
+                        (demand.Skill is null ||
+                         context.Employees.TryGetValue(item.EmployeeId, out var employee) &&
+                         employee.Skills.Contains(demand.Skill)));
+                    return new CoverageStatus(
+                        demand.Date,
+                        demand.ShiftType,
+                        demand.Skill,
+                        demand.Minimum,
+                        demand.Maximum,
+                        assigned);
+                })
+                .ToArray()
+            : [];
+        var gaps = coverage
+            .Where(status => status.Assigned < status.Required)
+            .Select(status => new CoverageGap(
+                status.Date,
+                status.ShiftType,
+                status.Skill,
+                status.Required,
+                status.Assigned))
             .ToArray();
 
         return new RosterValidationResult(
             violations,
             breakdown,
             breakdown.Sum(item => item.Penalty),
-            gaps);
+            gaps,
+            coverage);
     }
 }

@@ -1,0 +1,155 @@
+<div class="version-compare">
+    <div class="compare-toolbar">
+        <div class="field">
+            <label for="compare-version-a">Version A (before)</label>
+            <select
+                id="compare-version-a"
+                [value]="selectedA()"
+                [disabled]="versions.length === 0"
+                (change)="selectVersionA($event)">
+                @for (version of versions; track version.id) {
+                <option [value]="version.id">{{ versionOptionLabel(version) }}</option>
+                }
+            </select>
+        </div>
+        <button class="btn btn-small swap-button" type="button" (click)="swapVersions()">
+            Swap
+        </button>
+        <div class="field">
+            <label for="compare-version-b">Version B (after)</label>
+            <select
+                id="compare-version-b"
+                [value]="selectedB()"
+                [disabled]="versions.length === 0"
+                (change)="selectVersionB($event)">
+                @for (version of versions; track version.id) {
+                <option [value]="version.id">{{ versionOptionLabel(version) }}</option>
+                }
+            </select>
+        </div>
+    </div>
+
+    @if (versions.length === 0) {
+    <div class="empty">No roster versions are available to compare.</div>
+    } @else if (loading()) {
+    <p class="muted">Loading differences…</p>
+    } @else if (error()) {
+    <p class="alert alert-error" role="alert">{{ error() }}</p>
+    } @else if (diff(); as diffResult) {
+    <div class="summary-cards" aria-label="Difference summary">
+        <div class="summary-card">
+            <span class="summary-value">{{ diffResult.summary.added }}</span>
+            <span class="summary-label">Added</span>
+        </div>
+        <div class="summary-card">
+            <span class="summary-value">{{ diffResult.summary.removed }}</span>
+            <span class="summary-label">Removed</span>
+        </div>
+        <div class="summary-card">
+            <span class="summary-value">{{ diffResult.summary.modified }}</span>
+            <span class="summary-label">Modified</span>
+        </div>
+        <div class="summary-card">
+            <span class="summary-value">{{ diffResult.summary.unchanged }}</span>
+            <span class="summary-label">Unchanged</span>
+        </div>
+        <div class="summary-card">
+            <span class="summary-value">{{ diffResult.summary.totalChanges }}</span>
+            <span class="summary-label">Total changes</span>
+        </div>
+    </div>
+
+    @if (diffResult.changes.length === 0) {
+    <p class="muted no-differences">No differences between the selected versions.</p>
+    } @else {
+    <div class="summary-tables">
+        <section class="summary-table-section">
+            <h3>Changes per employee</h3>
+            <table class="table compact">
+                <thead>
+                    <tr>
+                        <th>Employee</th>
+                        <th>Added</th>
+                        <th>Removed</th>
+                        <th>Modified</th>
+                        <th>Total</th>
+                    </tr>
+                </thead>
+                <tbody>
+                    @for (employee of employeeSummaries(); track employee.employeeId) {
+                    <tr>
+                        <td>{{ employee.employeeName }}</td>
+                        <td>{{ employee.added }}</td>
+                        <td>{{ employee.removed }}</td>
+                        <td>{{ employee.modified }}</td>
+                        <td>{{ employee.total }}</td>
+                    </tr>
+                    }
+                </tbody>
+            </table>
+        </section>
+
+        <section class="summary-table-section">
+            <h3>Changes per shift type</h3>
+            <table class="table compact">
+                <thead>
+                    <tr>
+                        <th>Shift type</th>
+                        <th>Before</th>
+                        <th>After</th>
+                        <th>Changed cells</th>
+                    </tr>
+                </thead>
+                <tbody>
+                    @for (shift of shiftTypeSummaries(); track shift.code) {
+                    <tr>
+                        <td><strong>{{ shift.code }}</strong></td>
+                        <td>{{ shift.before }}</td>
+                        <td>{{ shift.after }}</td>
+                        <td>{{ shift.total }}</td>
+                    </tr>
+                    }
+                </tbody>
+            </table>
+        </section>
+    </div>
+
+    <section class="diff-grid-section">
+        <h3>Diff grid</h3>
+        <div class="diff-grid-wrap">
+            <table class="diff-grid">
+                <thead>
+                    <tr>
+                        <th scope="col">Employee</th>
+                        @for (date of gridDates(); track date) {
+                        <th scope="col">{{ date }}</th>
+                        }
+                    </tr>
+                </thead>
+                <tbody>
+                    @for (row of gridRows(); track row.employeeId) {
+                    <tr>
+                        <th scope="row">{{ row.employeeName }}</th>
+                        @for (date of gridDates(); track date) {
+                        <td>
+                            @if (cellFor(row, date); as cell) {
+                            <span
+                                [class]="diffCellClass(cell)"
+                                [attr.aria-label]="diffCellLabel(cell, date)"
+                                [title]="diffCellLabel(cell, date)">
+                                <span class="diff-before">{{ cell.before ?? '—' }}</span>
+                                <span class="diff-arrow" aria-hidden="true">→</span>
+                                <span class="diff-after">{{ cell.after ?? '—' }}</span>
+                            </span>
+                            }
+                        </td>
+                        }
+                    </tr>
+                    }
+                </tbody>
+            </table>
+        </div>
+    </section>
+    }
+    }
+</div>

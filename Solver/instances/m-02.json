@@ -1,0 +1,1631 @@
+{
+  "instanceId": "M-02",
+  "horizon": {
+    "start": "2026-03-01",
+    "days": 28
+  },
+  "shiftTypes": [
+    {
+      "code": "D",
+      "start": "06:00",
+      "durationMin": 480,
+      "night": false
+    },
+    {
+      "code": "A",
+      "start": "14:00",
+      "durationMin": 480,
+      "night": false
+    },
+    {
+      "code": "N",
+      "start": "22:00",
+      "durationMin": 480,
+      "night": true
+    }
+  ],
+  "skills": [
+    "RN",
+    "SENIOR"
+  ],
+  "employees": [
+    {
+      "id": "M02-E001",
+      "contractHoursPerWeek": 32,
+      "skills": [
+        "RN"
+      ],
+      "allowedShiftTypes": [
+        "D",
+        "A",
+        "N"
+      ],
+      "unavailable": []
+    },
+    {
+      "id": "M02-E002",
+      "contractHoursPerWeek": 36,
+      "skills": [
+        "RN",
+        "SENIOR"
+      ],
+      "allowedShiftTypes": [
+        "D",
+        "A",
+        "N"
+      ],
+      "unavailable": []
+    },
+    {
+      "id": "M02-E003",
+      "contractHoursPerWeek": 40,
+      "skills": [
+        "RN"
+      ],
+      "allowedShiftTypes": [
+        "D",
+        "A",
+        "N"
+      ],
+      "unavailable": []
+    },
+    {
+      "id": "M02-E004",
+      "contractHoursPerWeek": 36,
+      "skills": [
+        "RN"
+      ],
+      "allowedShiftTypes": [
+        "D",
+        "A",
+        "N"
+      ],
+      "unavailable": []
+    },
+    {
+      "id": "M02-E005",
+      "contractHoursPerWeek": 32,
+      "skills": [
+        "RN",
+        "SENIOR"
+      ],
+      "allowedShiftTypes": [
+        "D",
+        "A",
+        "N"
+      ],
+      "unavailable": []
+    },
+    {
+      "id": "M02-E006",
+      "contractHoursPerWeek": 40,
+      "skills": [
+        "RN"
+      ],
+      "allowedShiftTypes": [
+        "D",
+        "A",
+        "N"
+      ],
+      "unavailable": []
+    },
+    {
+      "id": "M02-E007",
+      "contractHoursPerWeek": 36,
+      "skills": [
+        "RN"
+      ],
+      "allowedShiftTypes": [
+        "D",
+        "A",
+        "N"
+      ],
+      "unavailable": []
+    },
+    {
+      "id": "M02-E008",
+      "contractHoursPerWeek": 40,
+      "skills": [
+        "RN"
+      ],
+      "allowedShiftTypes": [
+        "D",
+        "A",
+        "N"
+      ],
+      "unavailable": []
+    },
+    {
+      "id": "M02-E009",
+      "contractHoursPerWeek": 40,
+      "skills": [
+        "RN"
+      ],
+      "allowedShiftTypes": [
+        "D",
+        "A",
+        "N"
+      ],
+      "unavailable": []
+    },
+    {
+      "id": "M02-E010",
+      "contractHoursPerWeek": 40,
+      "skills": [
+        "RN"
+      ],
+      "allowedShiftTypes": [
+        "D",
+        "A",
+        "N"
+      ],
+      "unavailable": []
+    },
+    {
+      "id": "M02-E011",
+      "contractHoursPerWeek": 40,
+      "skills": [
+        "RN"
+      ],
+      "allowedShiftTypes": [
+        "D",
+        "A",
+        "N"
+      ],
+      "unavailable": []
+    },
+    {
+      "id": "M02-E012",
+      "contractHoursPerWeek": 32,
+      "skills": [
+        "RN",
+        "SENIOR"
+      ],
+      "allowedShiftTypes": [
+        "D",
+        "A",
+        "N"
+      ],
+      "unavailable": []
+    },
+    {
+      "id": "M02-E013",
+      "contractHoursPerWeek": 36,
+      "skills": [
+        "RN"
+      ],
+      "allowedShiftTypes": [
+        "D",
+        "A",
+        "N"
+      ],
+      "unavailable": []
+    },
+    {
+      "id": "M02-E014",
+      "contractHoursPerWeek": 36,
+      "skills": [
+        "RN"
+      ],
+      "allowedShiftTypes": [
+        "D",
+        "A",
+        "N"
+      ],
+      "unavailable": []
+    },
+    {
+      "id": "M02-E015",
+      "contractHoursPerWeek": 36,
+      "skills": [
+        "RN"
+      ],
+      "allowedShiftTypes": [
+        "D",
+        "A",
+        "N"
+      ],
+      "unavailable": []
+    },
+    {
+      "id": "M02-E016",
+      "contractHoursPerWeek": 40,
+      "skills": [
+        "RN"
+      ],
+      "allowedShiftTypes": [
+        "D",
+        "A",
+        "N"
+      ],
+      "unavailable": []
+    },
+    {
+      "id": "M02-E017",
+      "contractHoursPerWeek": 32,
+      "skills": [
+        "RN",
+        "SENIOR"
+      ],
+      "allowedShiftTypes": [
+        "D",
+        "A",
+        "N"
+      ],
+      "unavailable": []
+    },
+    {
+      "id": "M02-E018",
+      "contractHoursPerWeek": 32,
+      "skills": [
+        "RN",
+        "SENIOR"
+      ],
+      "allowedShiftTypes": [
+        "D",
+        "A",
+        "N"
+      ],
+      "unavailable": []
+    },
+    {
+      "id": "M02-E019",
+      "contractHoursPerWeek": 32,
+      "skills": [
+        "RN",
+        "SENIOR"
+      ],
+      "allowedShiftTypes": [
+        "D",
+        "A",
+        "N"
+      ],
+      "unavailable": []
+    },
+    {
+      "id": "M02-E020",
+      "contractHoursPerWeek": 40,
+      "skills": [
+        "RN",
+        "SENIOR"
+      ],
+      "allowedShiftTypes": [
+        "D",
+        "A",
+        "N"
+      ],
+      "unavailable": []
+    },
+    {
+      "id": "M02-E021",
+      "contractHoursPerWeek": 40,
+      "skills": [
+        "RN"
+      ],
+      "allowedShiftTypes": [
+        "D",
+        "A",
+        "N"
+      ],
+      "unavailable": []
+    },
+    {
+      "id": "M02-E022",
+      "contractHoursPerWeek": 32,
+      "skills": [
+        "RN"
+      ],
+      "allowedShiftTypes": [
+        "D",
+        "A",
+        "N"
+      ],
+      "unavailable": []
+    },
+    {
+      "id": "M02-E023",
+      "contractHoursPerWeek": 36,
+      "skills": [
+        "RN"
+      ],
+      "allowedShiftTypes": [
+        "D",
+        "A",
+        "N"
+      ],
+      "unavailable": []
+    },
+    {
+      "id": "M02-E024",
+      "contractHoursPerWeek": 40,
+      "skills": [
+        "RN"
+      ],
+      "allowedShiftTypes": [
+        "D",
+        "A",
+        "N"
+      ],
+      "unavailable": []
+    },
+    {
+      "id": "M02-E025",
+      "contractHoursPerWeek": 36,
+      "skills": [
+        "RN"
+      ],
+      "allowedShiftTypes": [
+        "D",
+        "A",
+        "N"
+      ],
+      "unavailable": []
+    },
+    {
+      "id": "M02-E026",
+      "contractHoursPerWeek": 36,
+      "skills": [
+        "RN"
+      ],
+      "allowedShiftTypes": [
+        "D",
+        "A",
+        "N"
+      ],
+      "unavailable": []
+    },
+    {
+      "id": "M02-E027",
+      "contractHoursPerWeek": 36,
+      "skills": [
+        "RN"
+      ],
+      "allowedShiftTypes": [
+        "D",
+        "A",
+        "N"
+      ],
+      "unavailable": []
+    },
+    {
+      "id": "M02-E028",
+      "contractHoursPerWeek": 36,
+      "skills": [
+        "RN",
+        "SENIOR"
+      ],
+      "allowedShiftTypes": [
+        "D",
+        "A",
+        "N"
+      ],
+      "unavailable": []
+    },
+    {
+      "id": "M02-E029",
+      "contractHoursPerWeek": 36,
+      "skills": [
+        "RN"
+      ],
+      "allowedShiftTypes": [
+        "D",
+        "A",
+        "N"
+      ],
+      "unavailable": []
+    },
+    {
+      "id": "M02-E030",
+      "contractHoursPerWeek": 32,
+      "skills": [
+        "RN"
+      ],
+      "allowedShiftTypes": [
+        "D",
+        "A",
+        "N"
+      ],
+      "unavailable": []
+    },
+    {
+      "id": "M02-E031",
+      "contractHoursPerWeek": 36,
+      "skills": [
+        "RN"
+      ],
+      "allowedShiftTypes": [
+        "D",
+        "A",
+        "N"
+      ],
+      "unavailable": []
+    },
+    {
+      "id": "M02-E032",
+      "contractHoursPerWeek": 36,
+      "skills": [
+        "RN"
+      ],
+      "allowedShiftTypes": [
+        "D",
+        "A",
+        "N"
+      ],
+      "unavailable": []
+    },
+    {
+      "id": "M02-E033",
+      "contractHoursPerWeek": 36,
+      "skills": [
+        "RN"
+      ],
+      "allowedShiftTypes": [
+        "D",
+        "A",
+        "N"
+      ],
+      "unavailable": []
+    },
+    {
+      "id": "M02-E034",
+      "contractHoursPerWeek": 36,
+      "skills": [
+        "RN"
+      ],
+      "allowedShiftTypes": [
+        "D",
+        "A",
+        "N"
+      ],
+      "unavailable": []
+    },
+    {
+      "id": "M02-E035",
+      "contractHoursPerWeek": 40,
+      "skills": [
+        "RN"
+      ],
+      "allowedShiftTypes": [
+        "D",
+        "A",
+        "N"
+      ],
+      "unavailable": []
+    },
+    {
+      "id": "M02-E036",
+      "contractHoursPerWeek": 40,
+      "skills": [
+        "RN"
+      ],
+      "allowedShiftTypes": [
+        "D",
+        "A",
+        "N"
+      ],
+      "unavailable": []
+    },
+    {
+      "id": "M02-E037",
+      "contractHoursPerWeek": 40,
+      "skills": [
+        "RN"
+      ],
+      "allowedShiftTypes": [
+        "D",
+        "A",
+        "N"
+      ],
+      "unavailable": []
+    },
+    {
+      "id": "M02-E038",
+      "contractHoursPerWeek": 36,
+      "skills": [
+        "RN",
+        "SENIOR"
+      ],
+      "allowedShiftTypes": [
+        "D",
+        "A",
+        "N"
+      ],
+      "unavailable": []
+    },
+    {
+      "id": "M02-E039",
+      "contractHoursPerWeek": 32,
+      "skills": [
+        "RN"
+      ],
+      "allowedShiftTypes": [
+        "D",
+        "A",
+        "N"
+      ],
+      "unavailable": []
+    },
+    {
+      "id": "M02-E040",
+      "contractHoursPerWeek": 40,
+      "skills": [
+        "RN"
+      ],
+      "allowedShiftTypes": [
+        "D",
+        "A",
+        "N"
+      ],
+      "unavailable": []
+    }
+  ],
+  "demand": [
+    {
+      "date": "2026-03-01",
+      "shiftType": "D",
+      "skill": null,
+      "min": 4,
+      "max": 5
+    },
+    {
+      "date": "2026-03-01",
+      "shiftType": "D",
+      "skill": "SENIOR",
+      "min": 1,
+      "max": null
+    },
+    {
+      "date": "2026-03-01",
+      "shiftType": "A",
+      "skill": null,
+      "min": 5,
+      "max": 6
+    },
+    {
+      "date": "2026-03-01",
+      "shiftType": "N",
+      "skill": null,
+      "min": 4,
+      "max": 5
+    },
+    {
+      "date": "2026-03-01",
+      "shiftType": "N",
+      "skill": "SENIOR",
+      "min": 1,
+      "max": null
+    },
+    {
+      "date": "2026-03-02",
+      "shiftType": "D",
+      "skill": null,
+      "min": 4,
+      "max": 5
+    },
+    {
+      "date": "2026-03-02",
+      "shiftType": "D",
+      "skill": "SENIOR",
+      "min": 1,
+      "max": null
+    },
+    {
+      "date": "2026-03-02",
+      "shiftType": "A",
+      "skill": null,
+      "min": 5,
+      "max": 6
+    },
+    {
+      "date": "2026-03-02",
+      "shiftType": "N",
+      "skill": null,
+      "min": 4,
+      "max": 5
+    },
+    {
+      "date": "2026-03-02",
+      "shiftType": "N",
+      "skill": "SENIOR",
+      "min": 1,
+      "max": null
+    },
+    {
+      "date": "2026-03-03",
+      "shiftType": "D",
+      "skill": null,
+      "min": 4,
+      "max": 5
+    },
+    {
+      "date": "2026-03-03",
+      "shiftType": "D",
+      "skill": "SENIOR",
+      "min": 1,
+      "max": null
+    },
+    {
+      "date": "2026-03-03",
+      "shiftType": "A",
+      "skill": null,
+      "min": 5,
+      "max": 6
+    },
+    {
+      "date": "2026-03-03",
+      "shiftType": "N",
+      "skill": null,
+      "min": 4,
+      "max": 5
+    },
+    {
+      "date": "2026-03-03",
+      "shiftType": "N",
+      "skill": "SENIOR",
+      "min": 1,
+      "max": null
+    },
+    {
+      "date": "2026-03-04",
+      "shiftType": "D",
+      "skill": null,
+      "min": 3,
+      "max": 4
+    },
+    {
+      "date": "2026-03-04",
+      "shiftType": "D",
+      "skill": "SENIOR",
+      "min": 1,
+      "max": null
+    },
+    {
+      "date": "2026-03-04",
+      "shiftType": "A",
+      "skill": null,
+      "min": 4,
+      "max": 5
+    },
+    {
+      "date": "2026-03-04",
+      "shiftType": "N",
+      "skill": null,
+      "min": 3,
+      "max": 4
+    },
+    {
+      "date": "2026-03-04",
+      "shiftType": "N",
+      "skill": "SENIOR",
+      "min": 1,
+      "max": null
+    },
+    {
+      "date": "2026-03-05",
+      "shiftType": "D",
+      "skill": null,
+      "min": 4,
+      "max": 5
+    },
+    {
+      "date": "2026-03-05",
+      "shiftType": "D",
+      "skill": "SENIOR",
+      "min": 1,
+      "max": null
+    },
+    {
+      "date": "2026-03-05",
+      "shiftType": "A",
+      "skill": null,
+      "min": 3,
+      "max": 4
+    },
+    {
+      "date": "2026-03-05",
+      "shiftType": "N",
+      "skill": null,
+      "min": 3,
+      "max": 4
+    },
+    {
+      "date": "2026-03-05",
+      "shiftType": "N",
+      "skill": "SENIOR",
+      "min": 1,
+      "max": null
+    },
+    {
+      "date": "2026-03-06",
+      "shiftType": "D",
+      "skill": null,
+      "min": 3,
+      "max": 4
+    },
+    {
+      "date": "2026-03-06",
+      "shiftType": "D",
+      "skill": "SENIOR",
+      "min": 1,
+      "max": null
+    },
+    {
+      "date": "2026-03-06",
+      "shiftType": "A",
+      "skill": null,
+      "min": 4,
+      "max": 5
+    },
+    {
+      "date": "2026-03-06",
+      "shiftType": "N",
+      "skill": null,
+      "min": 4,
+      "max": 5
+    },
+    {
+      "date": "2026-03-06",
+      "shiftType": "N",
+      "skill": "SENIOR",
+      "min": 1,
+      "max": null
+    },
+    {
+      "date": "2026-03-07",
+      "shiftType": "D",
+      "skill": null,
+      "min": 3,
+      "max": 4
+    },
+    {
+      "date": "2026-03-07",
+      "shiftType": "D",
+      "skill": "SENIOR",
+      "min": 1,
+      "max": null
+    },
+    {
+      "date": "2026-03-07",
+      "shiftType": "A",
+      "skill": null,
+      "min": 4,
+      "max": 5
+    },
+    {
+      "date": "2026-03-07",
+      "shiftType": "N",
+      "skill": null,
+      "min": 4,
+      "max": 5
+    },
+    {
+      "date": "2026-03-07",
+      "shiftType": "N",
+      "skill": "SENIOR",
+      "min": 1,
+      "max": null
+    },
+    {
+      "date": "2026-03-08",
+      "shiftType": "D",
+      "skill": null,
+      "min": 4,
+      "max": 5
+    },
+    {
+      "date": "2026-03-08",
+      "shiftType": "D",
+      "skill": "SENIOR",
+      "min": 1,
+      "max": null
+    },
+    {
+      "date": "2026-03-08",
+      "shiftType": "A",
+      "skill": null,
+      "min": 4,
+      "max": 5
+    },
+    {
+      "date": "2026-03-08",
+      "shiftType": "N",
+      "skill": null,
+      "min": 3,
+      "max": 4
+    },
+    {
+      "date": "2026-03-08",
+      "shiftType": "N",
+      "skill": "SENIOR",
+      "min": 1,
+      "max": null
+    },
+    {
+      "date": "2026-03-09",
+      "shiftType": "D",
+      "skill": null,
+      "min": 5,
+      "max": 6
+    },
+    {
+      "date": "2026-03-09",
+      "shiftType": "D",
+      "skill": "SENIOR",
+      "min": 1,
+      "max": null
+    },
+    {
+      "date": "2026-03-09",
+      "shiftType": "A",
+      "skill": null,
+      "min": 3,
+      "max": 4
+    },
+    {
+      "date": "2026-03-09",
+      "shiftType": "N",
+      "skill": null,
+      "min": 3,
+      "max": 4
+    },
+    {
+      "date": "2026-03-09",
+      "shiftType": "N",
+      "skill": "SENIOR",
+      "min": 1,
+      "max": null
+    },
+    {
+      "date": "2026-03-10",
+      "shiftType": "D",
+      "skill": null,
+      "min": 4,
+      "max": 5
+    },
+    {
+      "date": "2026-03-10",
+      "shiftType": "D",
+      "skill": "SENIOR",
+      "min": 1,
+      "max": null
+    },
+    {
+      "date": "2026-03-10",
+      "shiftType": "A",
+      "skill": null,
+      "min": 4,
+      "max": 5
+    },
+    {
+      "date": "2026-03-10",
+      "shiftType": "N",
+      "skill": null,
+      "min": 4,
+      "max": 5
+    },
+    {
+      "date": "2026-03-10",
+      "shiftType": "N",
+      "skill": "SENIOR",
+      "min": 1,
+      "max": null
+    },
+    {
+      "date": "2026-03-11",
+      "shiftType": "D",
+      "skill": null,
+      "min": 4,
+      "max": 5
+    },
+    {
+      "date": "2026-03-11",
+      "shiftType": "D",
+      "skill": "SENIOR",
+      "min": 1,
+      "max": null
+    },
+    {
+      "date": "2026-03-11",
+      "shiftType": "A",
+      "skill": null,
+      "min": 3,
+      "max": 4
+    },
+    {
+      "date": "2026-03-11",
+      "shiftType": "N",
+      "skill": null,
+      "min": 3,
+      "max": 4
+    },
+    {
+      "date": "2026-03-11",
+      "shiftType": "N",
+      "skill": "SENIOR",
+      "min": 1,
+      "max": null
+    },
+    {
+      "date": "2026-03-12",
+      "shiftType": "D",
+      "skill": null,
+      "min": 3,
+      "max": 4
+    },
+    {
+      "date": "2026-03-12",
+      "shiftType": "D",
+      "skill": "SENIOR",
+      "min": 1,
+      "max": null
+    },
+    {
+      "date": "2026-03-12",
+      "shiftType": "A",
+      "skill": null,
+      "min": 3,
+      "max": 4
+    },
+    {
+      "date": "2026-03-12",
+      "shiftType": "N",
+      "skill": null,
+      "min": 3,
+      "max": 4
+    },
+    {
+      "date": "2026-03-12",
+      "shiftType": "N",
+      "skill": "SENIOR",
+      "min": 1,
+      "max": null
+    },
+    {
+      "date": "2026-03-13",
+      "shiftType": "D",
+      "skill": null,
+      "min": 3,
+      "max": 4
+    },
+    {
+      "date": "2026-03-13",
+      "shiftType": "D",
+      "skill": "SENIOR",
+      "min": 1,
+      "max": null
+    },
+    {
+      "date": "2026-03-13",
+      "shiftType": "A",
+      "skill": null,
+      "min": 3,
+      "max": 4
+    },
+    {
+      "date": "2026-03-13",
+      "shiftType": "N",
+      "skill": null,
+      "min": 4,
+      "max": 5
+    },
+    {
+      "date": "2026-03-13",
+      "shiftType": "N",
+      "skill": "SENIOR",
+      "min": 1,
+      "max": null
+    },
+    {
+      "date": "2026-03-14",
+      "shiftType": "D",
+      "skill": null,
+      "min": 4,
+      "max": 5
+    },
+    {
+      "date": "2026-03-14",
+      "shiftType": "D",
+      "skill": "SENIOR",
+      "min": 1,
+      "max": null
+    },
+    {
+      "date": "2026-03-14",
+      "shiftType": "A",
+      "skill": null,
+      "min": 4,
+      "max": 5
+    },
+    {
+      "date": "2026-03-14",
+      "shiftType": "N",
+      "skill": null,
+      "min": 4,
+      "max": 5
+    },
+    {
+      "date": "2026-03-14",
+      "shiftType": "N",
+      "skill": "SENIOR",
+      "min": 1,
+      "max": null
+    },
+    {
+      "date": "2026-03-15",
+      "shiftType": "D",
+      "skill": null,
+      "min": 4,
+      "max": 5
+    },
+    {
+      "date": "2026-03-15",
+      "shiftType": "D",
+      "skill": "SENIOR",
+      "min": 1,
+      "max": null
+    },
+    {
+      "date": "2026-03-15",
+      "shiftType": "A",
+      "skill": null,
+      "min": 3,
+      "max": 4
+    },
+    {
+      "date": "2026-03-15",
+      "shiftType": "N",
+      "skill": null,
+      "min": 5,
+      "max": 6
+    },
+    {
+      "date": "2026-03-15",
+      "shiftType": "N",
+      "skill": "SENIOR",
+      "min": 1,
+      "max": null
+    },
+    {
+      "date": "2026-03-16",
+      "shiftType": "D",
+      "skill": null,
+      "min": 3,
+      "max": 4
+    },
+    {
+      "date": "2026-03-16",
+      "shiftType": "D",
+      "skill": "SENIOR",
+      "min": 1,
+      "max": null
+    },
+    {
+      "date": "2026-03-16",
+      "shiftType": "A",
+      "skill": null,
+      "min": 4,
+      "max": 5
+    },
+    {
+      "date": "2026-03-16",
+      "shiftType": "N",
+      "skill": null,
+      "min": 4,
+      "max": 5
+    },
+    {
+      "date": "2026-03-16",
+      "shiftType": "N",
+      "skill": "SENIOR",
+      "min": 1,
+      "max": null
+    },
+    {
+      "date": "2026-03-17",
+      "shiftType": "D",
+      "skill": null,
+      "min": 3,
+      "max": 4
+    },
+    {
+      "date": "2026-03-17",
+      "shiftType": "D",
+      "skill": "SENIOR",
+      "min": 1,
+      "max": null
+    },
+    {
+      "date": "2026-03-17",
+      "shiftType": "A",
+      "skill": null,
+      "min": 3,
+      "max": 4
+    },
+    {
+      "date": "2026-03-17",
+      "shiftType": "N",
+      "skill": null,
+      "min": 4,
+      "max": 5
+    },
+    {
+      "date": "2026-03-17",
+      "shiftType": "N",
+      "skill": "SENIOR",
+      "min": 1,
+      "max": null
+    },
+    {
+      "date": "2026-03-18",
+      "shiftType": "D",
+      "skill": null,
+      "min": 3,
+      "max": 4
+    },
+    {
+      "date": "2026-03-18",
+      "shiftType": "D",
+      "skill": "SENIOR",
+      "min": 1,
+      "max": null
+    },
+    {
+      "date": "2026-03-18",
+      "shiftType": "A",
+      "skill": null,
+      "min": 4,
+      "max": 5
+    },
+    {
+      "date": "2026-03-18",
+      "shiftType": "N",
+      "skill": null,
+      "min": 4,
+      "max": 5
+    },
+    {
+      "date": "2026-03-18",
+      "shiftType": "N",
+      "skill": "SENIOR",
+      "min": 1,
+      "max": null
+    },
+    {
+      "date": "2026-03-19",
+      "shiftType": "D",
+      "skill": null,
+      "min": 5,
+      "max": 6
+    },
+    {
+      "date": "2026-03-19",
+      "shiftType": "D",
+      "skill": "SENIOR",
+      "min": 1,
+      "max": null
+    },
+    {
+      "date": "2026-03-19",
+      "shiftType": "A",
+      "skill": null,
+      "min": 3,
+      "max": 4
+    },
+    {
+      "date": "2026-03-19",
+      "shiftType": "N",
+      "skill": null,
+      "min": 4,
+      "max": 5
+    },
+    {
+      "date": "2026-03-19",
+      "shiftType": "N",
+      "skill": "SENIOR",
+      "min": 1,
+      "max": null
+    },
+    {
+      "date": "2026-03-20",
+      "shiftType": "D",
+      "skill": null,
+      "min": 5,
+      "max": 6
+    },
+    {
+      "date": "2026-03-20",
+      "shiftType": "D",
+      "skill": "SENIOR",
+      "min": 1,
+      "max": null
+    },
+    {
+      "date": "2026-03-20",
+      "shiftType": "A",
+      "skill": null,
+      "min": 3,
+      "max": 4
+    },
+    {
+      "date": "2026-03-20",
+      "shiftType": "N",
+      "skill": null,
+      "min": 4,
+      "max": 5
+    },
+    {
+      "date": "2026-03-20",
+      "shiftType": "N",
+      "skill": "SENIOR",
+      "min": 1,
+      "max": null
+    },
+    {
+      "date": "2026-03-21",
+      "shiftType": "D",
+      "skill": null,
+      "min": 5,
+      "max": 6
+    },
+    {
+      "date": "2026-03-21",
+      "shiftType": "D",
+      "skill": "SENIOR",
+      "min": 1,
+      "max": null
+    },
+    {
+      "date": "2026-03-21",
+      "shiftType": "A",
+      "skill": null,
+      "min": 4,
+      "max": 5
+    },
+    {
+      "date": "2026-03-21",
+      "shiftType": "N",
+      "skill": null,
+      "min": 5,
+      "max": 6
+    },
+    {
+      "date": "2026-03-21",
+      "shiftType": "N",
+      "skill": "SENIOR",
+      "min": 1,
+      "max": null
+    },
+    {
+      "date": "2026-03-22",
+      "shiftType": "D",
+      "skill": null,
+      "min": 4,
+      "max": 5
+    },
+    {
+      "date": "2026-03-22",
+      "shiftType": "D",
+      "skill": "SENIOR",
+      "min": 1,
+      "max": null
+    },
+    {
+      "date": "2026-03-22",
+      "shiftType": "A",
+      "skill": null,
+      "min": 3,
+      "max": 4
+    },
+    {
+      "date": "2026-03-22",
+      "shiftType": "N",
+      "skill": null,
+      "min": 4,
+      "max": 5
+    },
+    {
+      "date": "2026-03-22",
+      "shiftType": "N",
+      "skill": "SENIOR",
+      "min": 1,
+      "max": null
+    },
+    {
+      "date": "2026-03-23",
+      "shiftType": "D",
+      "skill": null,
+      "min": 3,
+      "max": 4
+    },
+    {
+      "date": "2026-03-23",
+      "shiftType": "D",
+      "skill": "SENIOR",
+      "min": 1,
+      "max": null
+    },
+    {
+      "date": "2026-03-23",
+      "shiftType": "A",
+      "skill": null,
+      "min": 3,
+      "max": 4
+    },
+    {
+      "date": "2026-03-23",
+      "shiftType": "N",
+      "skill": null,
+      "min": 5,
+      "max": 6
+    },
+    {
+      "date": "2026-03-23",
+      "shiftType": "N",
+      "skill": "SENIOR",
+      "min": 1,
+      "max": null
+    },
+    {
+      "date": "2026-03-24",
+      "shiftType": "D",
+      "skill": null,
+      "min": 4,
+      "max": 5
+    },
+    {
+      "date": "2026-03-24",
+      "shiftType": "D",
+      "skill": "SENIOR",
+      "min": 1,
+      "max": null
+    },
+    {
+      "date": "2026-03-24",
+      "shiftType": "A",
+      "skill": null,
+      "min": 5,
+      "max": 6
+    },
+    {
+      "date": "2026-03-24",
+      "shiftType": "N",
+      "skill": null,
+      "min": 5,
+      "max": 6
+    },
+    {
+      "date": "2026-03-24",
+      "shiftType": "N",
+      "skill": "SENIOR",
+      "min": 1,
+      "max": null
+    },
+    {
+      "date": "2026-03-25",
+      "shiftType": "D",
+      "skill": null,
+      "min": 4,
+      "max": 5
+    },
+    {
+      "date": "2026-03-25",
+      "shiftType": "D",
+      "skill": "SENIOR",
+      "min": 1,
+      "max": null
+    },
+    {
+      "date": "2026-03-25",
+      "shiftType": "A",
+      "skill": null,
+      "min": 4,
+      "max": 5
+    },
+    {
+      "date": "2026-03-25",
+      "shiftType": "N",
+      "skill": null,
+      "min": 4,
+      "max": 5
+    },
+    {
+      "date": "2026-03-25",
+      "shiftType": "N",
+      "skill": "SENIOR",
+      "min": 1,
+      "max": null
+    },
+    {
+      "date": "2026-03-26",
+      "shiftType": "D",
+      "skill": null,
+      "min": 4,
+      "max": 5
+    },
+    {
+      "date": "2026-03-26",
+      "shiftType": "D",
+      "skill": "SENIOR",
+      "min": 1,
+      "max": null
+    },
+    {
+      "date": "2026-03-26",
+      "shiftType": "A",
+      "skill": null,
+      "min": 4,
+      "max": 5
+    },
+    {
+      "date": "2026-03-26",
+      "shiftType": "N",
+      "skill": null,
+      "min": 5,
+      "max": 6
+    },
+    {
+      "date": "2026-03-26",
+      "shiftType": "N",
+      "skill": "SENIOR",
+      "min": 1,
+      "max": null
+    },
+    {
+      "date": "2026-03-27",
+      "shiftType": "D",
+      "skill": null,
+      "min": 3,
+      "max": 4
+    },
+    {
+      "date": "2026-03-27",
+      "shiftType": "D",
+      "skill": "SENIOR",
+      "min": 1,
+      "max": null
+    },
+    {
+      "date": "2026-03-27",
+      "shiftType": "A",
+      "skill": null,
+      "min": 4,
+      "max": 5
+    },
+    {
+      "date": "2026-03-27",
+      "shiftType": "N",
+      "skill": null,
+      "min": 3,
+      "max": 4
+    },
+    {
+      "date": "2026-03-27",
+      "shiftType": "N",
+      "skill": "SENIOR",
+      "min": 1,
+      "max": null
+    },
+    {
+      "date": "2026-03-28",
+      "shiftType": "D",
+      "skill": null,
+      "min": 4,
+      "max": 5
+    },
+    {
+      "date": "2026-03-28",
+      "shiftType": "D",
+      "skill": "SENIOR",
+      "min": 1,
+      "max": null
+    },
+    {
+      "date": "2026-03-28",
+      "shiftType": "A",
+      "skill": null,
+      "min": 3,
+      "max": 4
+    },
+    {
+      "date": "2026-03-28",
+      "shiftType": "N",
+      "skill": null,
+      "min": 4,
+      "max": 5
+    },
+    {
+      "date": "2026-03-28",
+      "shiftType": "N",
+      "skill": "SENIOR",
+      "min": 1,
+      "max": null
+    }
+  ],
+  "requests": [
+    {
+      "employeeId": "M02-E011",
+      "date": "2026-03-06",
+      "type": "DAY_OFF",
+      "priority": 1
+    },
+    {
+      "employeeId": "M02-E030",
+      "date": "2026-03-21",
+      "type": "DAY_OFF",
+      "priority": 2
+    },
+    {
+      "employeeId": "M02-E033",
+      "date": "2026-03-23",
+      "type": "DAY_OFF",
+      "priority": 1
+    },
+    {
+      "employeeId": "M02-E016",
+      "date": "2026-03-08",
+      "type": "DAY_OFF",
+      "priority": 4
+    }
+  ],
+  "rules": [
+    {
+      "type": "MAX_CONSECUTIVE_NIGHTS",
+      "hard": true,
+      "params": {
+        "max": 3
+      }
+    },
+    {
+      "type": "MIN_REST_HOURS",
+      "hard": true,
+      "params": {
+        "hours": 11
+      }
+    },
+    {
+      "type": "MAX_CONSECUTIVE_WORK_DAYS",
+      "hard": true,
+      "params": {
+        "max": 6
+      }
+    },
+    {
+      "type": "MAX_HOURS",
+      "hard": true,
+      "params": {
+        "period": "week",
+        "contractFactor": 1
+      }
+    },
+    {
+      "type": "EMPLOYEE_REQUESTS",
+      "hard": false,
+      "weight": 4,
+      "params": {}
+    },
+    {
+      "type": "WORKLOAD_EVENNESS",
+      "hard": false,
+      "weight": 1,
+      "params": {}
+    },
+    {
+      "type": "FAIR_NIGHT_DISTRIBUTION",
+      "hard": false,
+      "weight": 3,
+      "params": {}
+    },
+    {
+      "type": "FAIR_WEEKEND_DISTRIBUTION",
+      "hard": false,
+      "weight": 2,
+      "params": {}
+    },
+    {
+      "type": "OVER_COVERAGE",
+      "hard": false,
+      "weight": 1,
+      "params": {}
+    }
+  ]
+}

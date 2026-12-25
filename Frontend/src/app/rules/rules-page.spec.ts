@@ -167,6 +167,51 @@ describe('RulesPage', () => {
     fixture.destroy();
   });
 
+  it('renders every catalog rule including S5 and S7', () => {
+    const fixture = TestBed.createComponent(RulesPage);
+    fixture.detectChanges();
+    const component = fixture.componentInstance;
+    component.types.set([
+      type('S5', 'PATTERN_STABILITY', {}),
+      type('S7', 'PREVIOUS_PUBLISHED_DEVIATION', {})
+    ]);
+    component.rules.set([
+      {
+        id: 'r5',
+        departmentId: 'unit-1',
+        typeCode: 'PATTERN_STABILITY',
+        scope: 'Global',
+        scopeRefId: null,
+        isHard: false,
+        weight: 1,
+        parametersJson: '{}',
+        isActive: true
+      },
+      {
+        id: 'r7',
+        departmentId: 'unit-1',
+        typeCode: 'PREVIOUS_PUBLISHED_DEVIATION',
+        scope: 'Global',
+        scopeRefId: null,
+        isHard: false,
+        weight: 1,
+        parametersJson: '{}',
+        isActive: false
+      }
+    ]);
+    fixture.detectChanges();
+
+    const text = fixture.nativeElement.textContent as string;
+    expect(text).toContain('All rules');
+    expect(text).toContain('S5');
+    expect(text).toContain('PATTERN_STABILITY');
+    expect(text).toContain('S7');
+    expect(text).toContain('PREVIOUS_PUBLISHED_DEVIATION');
+    expect(text).toContain('Disabled');
+
+    fixture.destroy();
+  });
+
   it('shows server field errors on the matching parameter control', () => {
     const fixture = TestBed.createComponent(RulesPage);
     const component = fixture.componentInstance;

@@ -23,7 +23,8 @@
             </thead>
             <tbody>
                 @for (row of rows(); track row.id) {
-                <tr>
+                <tr [id]="'row-' + row.id"
+                    [class.target-row]="highlightedRowId() === row.id">
                     @for (col of columns(); track col.key) {
                     <td>{{ display(row, col) }}</td>
                     }

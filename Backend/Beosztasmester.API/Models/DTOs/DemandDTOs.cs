@@ -6,7 +6,10 @@ public class DemandDto
     public Guid DepartmentId { get; set; }
     public DateTime Date { get; set; }
     public Guid ShiftTypeId { get; set; }
+    public string? ShiftTypeCode { get; set; }
     public Guid? RequiredSkillId { get; set; }
+    public string? RequiredSkillCode { get; set; }
+    public string? RequiredSkillName { get; set; }
     public int MinEmployees { get; set; }
     public int? MaxEmployees { get; set; }
 }

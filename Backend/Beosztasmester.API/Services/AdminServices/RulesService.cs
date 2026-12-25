@@ -31,6 +31,8 @@ public class RulesService : IRulesService
     }
     public async Task<IEnumerable<RuleDto>> GetRulesAsync(Guid departmentId, bool? isActiveOnly)
     {
+        await EnsureCatalogRulesExistAsync(departmentId);
+
         var query = _dataContext.Rules.Where(r => r.DepartmentId == departmentId);
 
         if (isActiveOnly.HasValue && isActiveOnly.Value)
@@ -38,19 +40,82 @@ public class RulesService : IRulesService
             query = query.Where(r => r.IsActive);
         }
 
-        return await query.Select(r => new RuleDto
-        {
-            Id = r.Id,
-            DepartmentId = r.DepartmentId,
-            TypeCode = r.TypeCode,
-            Scope = r.Scope,
-            ScopeRefId = r.ScopeRefId,
-            IsHard = r.IsHard,
-            Weight = r.Weight,
-            ParametersJson = r.ParametersJson,
-            IsActive = r.IsActive
-        }).ToListAsync();
+        var rules = await query.ToListAsync();
+        return rules
+            .OrderBy(rule => _ruleTypes.Find(rule.TypeCode)?.Code ?? rule.TypeCode)
+            .ThenBy(rule => rule.Scope)
+            .Select(ToDto)
+            .ToList();
     }
+
+    /// <summary>
+    /// The Rules page must list every registered rule type, not only rows that were
+    /// explicitly created. Missing catalog types are materialized with catalog
+    /// defaults so they can be viewed, edited and toggled like any other rule.
+    /// </summary>
+    private async Task EnsureCatalogRulesExistAsync(Guid departmentId)
+    {
+        var existing = await _dataContext.Rules
+            .Where(rule => rule.DepartmentId == departmentId)
+            .ToListAsync();
+        var existingKeys = existing
+            .Select(rule => _ruleTypes.Find(rule.TypeCode)?.Key)
+            .Where(key => key is not null)
+            .ToHashSet(StringComparer.OrdinalIgnoreCase);
+
+        var missing = _ruleTypes.Definitions
+            .Where(definition => !existingKeys.Contains(definition.Key))
+            .ToList();
+        if (missing.Count == 0) return;
+
+        foreach (var definition in missing)
+        {
+            _dataContext.Rules.Add(new Rule
+            {
+                DepartmentId = departmentId,
+                TypeCode = definition.Key,
+                Scope = "Global",
+                ScopeRefId = null,
+                IsHard = definition.DefaultIsHard,
+                Weight = definition.DefaultIsHard ? 0 : 1,
+                ParametersJson = DefaultParametersJson(definition),
+                IsActive = definition.IsActiveByDefault
+            });
+        }
+
+        await _dataContext.SaveChangesAsync();
+    }
+
+    private static string DefaultParametersJson(IRuleTypeDefinition definition)
+    {
+        using var schema = JsonDocument.Parse(definition.ParameterSchema);
+        var defaults = new Dictionary<string, JsonElement>();
+        if (schema.RootElement.TryGetProperty("properties", out var properties))
+        {
+            foreach (var property in properties.EnumerateObject())
+            {
+                if (property.Value.TryGetProperty("default", out var defaultValue))
+                {
+                    defaults[property.Name] = defaultValue.Clone();
+                }
+            }
+        }
+
+        return defaults.Count == 0 ? "{}" : JsonSerializer.Serialize(defaults);
+    }
+
+    private static RuleDto ToDto(Rule rule) => new()
+    {
+        Id = rule.Id,
+        DepartmentId = rule.DepartmentId,
+        TypeCode = rule.TypeCode,
+        Scope = rule.Scope,
+        ScopeRefId = rule.ScopeRefId,
+        IsHard = rule.IsHard,
+        Weight = rule.Weight,
+        ParametersJson = rule.ParametersJson,
+        IsActive = rule.IsActive
+    };
 
     public async Task<RuleDto?> GetRuleByIdAsync(Guid id)
     {

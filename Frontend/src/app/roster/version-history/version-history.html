@@ -1,0 +1,283 @@
+<div class="version-history">
+    @if (actionError()) {
+    <p class="alert alert-error" role="alert">{{ actionError() }}</p>
+    }
+    @if (actionMessage()) {
+    <p class="alert alert-success" role="status">{{ actionMessage() }}</p>
+    }
+
+    @if (versions.length === 0) {
+    <div class="empty">No saved roster versions for this horizon.</div>
+    } @else {
+    <div class="table-wrap">
+        <table class="table version-table">
+            <thead>
+                <tr>
+                    <th>Version</th>
+                    <th>Status</th>
+                    <th>Creator</th>
+                    <th>Objective</th>
+                    <th>Created</th>
+                    <th>Source</th>
+                    <th class="actions-col">Actions</th>
+                </tr>
+            </thead>
+            <tbody>
+                @for (version of versions; track version.id) {
+                <tr>
+                    <td><strong>Version {{ version.versionNumber }}</strong></td>
+                    <td>
+                        <span [class]="statusClass(version.status)">{{ statusLabel(version.status) }}</span>
+                    </td>
+                    <td>{{ creatorLabel(version) }}</td>
+                    <td>{{ version.objectiveValue ?? '—' }}</td>
+                    <td>
+                        <time [attr.datetime]="version.createdAt">
+                            {{ version.createdAt | date:'medium' }}
+                        </time>
+                    </td>
+                    <td>{{ sourceLabel(version) }}</td>
+                    <td class="actions-col">
+                        <div class="version-actions">
+                            <button
+                                class="btn btn-small"
+                                type="button"
+                                (click)="openVersion(version)">
+                                Open
+                            </button>
+                            <button
+                                class="btn btn-small"
+                                type="button"
+                                (click)="compareVersion(version)">
+                                Compare
+                            </button>
+                            <button
+                                class="btn btn-small"
+                                type="button"
+                                [disabled]="busyKey() !== null"
+                                (click)="createNewDraft(version)">
+                                {{ isBusy(version, 'new-version') ? 'Creating…' : 'New draft' }}
+                            </button>
+                            @if (canSubmit(version)) {
+                            <button
+                                class="btn btn-small btn-primary"
+                                type="button"
+                                [disabled]="busyKey() !== null"
+                                (click)="submitForApproval(version)">
+                                {{ isBusy(version, 'submit') ? 'Submitting…' : 'Submit for approval' }}
+                            </button>
+                            }
+                            @if (canReturnToDraft(version)) {
+                            <button
+                                class="btn btn-small"
+                                type="button"
+                                [disabled]="busyKey() !== null"
+                                (click)="returnToDraft(version)">
+                                {{ isBusy(version, 'return') ? 'Returning…' : 'Return to draft' }}
+                            </button>
+                            }
+                            @if (canPublish(version)) {
+                            <button
+                                class="btn btn-small btn-primary"
+                                type="button"
+                                [disabled]="busyKey() !== null"
+                                (click)="openPublishDialog(version)">
+                                Publish
+                            </button>
+                            }
+                            @if (canArchive(version)) {
+                            <button
+                                class="btn btn-small"
+                                type="button"
+                                [disabled]="busyKey() !== null"
+                                (click)="archiveVersion(version)">
+                                {{ isBusy(version, 'archive') ? 'Archiving…' : 'Archive' }}
+                            </button>
+                            }
+                            <button
+                                class="btn btn-small btn-danger-outline"
+                                type="button"
+                                [disabled]="busyKey() !== null"
+                                (click)="openDeleteDialog(version)">
+                                Delete
+                            </button>
+                            <button
+                                class="btn btn-small btn-ghost"
+                                type="button"
+                                (click)="requestAudit(version)">
+                                Audit
+                            </button>
+                        </div>
+                    </td>
+                </tr>
+                }
+            </tbody>
+        </table>
+    </div>
+    }
+</div>
+
+<dialog
+    #publishDialog
+    class="confirm-dialog publish-dialog"
+    aria-labelledby="publish-dialog-title"
+    (cancel)="preventCancelWhilePublishing($event)"
+    (close)="onPublishDialogClosed()">
+    @if (publishTarget(); as target) {
+    <h3 id="publish-dialog-title">Publish version {{ target.versionNumber }}</h3>
+    <p class="muted">
+        Publishing makes this roster available to employees and refreshes the published iCal feed.
+    </p>
+
+    <section class="publish-validation" aria-live="polite">
+        <h4>Hard rule violations</h4>
+        @if (publishValidationLoading()) {
+        <p class="muted">Checking the roster for hard rule violations…</p>
+        } @else if (publishValidationError()) {
+        <p class="alert alert-error" role="alert">{{ publishValidationError() }}</p>
+        } @else if (publishValidation()) {
+            @if (hardViolations().length > 0) {
+            <p class="alert alert-error" role="alert">
+                {{ hardViolations().length }} hard rule violation(s) remain in this version.
+            </p>
+            <ul class="violation-list">
+                @for (violation of hardViolations(); track $index) {
+                <li class="violation-item">
+                    <strong>{{ violation.ruleCode }}</strong>
+                    <span>{{ violation.message }}</span>
+                    @if (violation.date) {
+                    <span class="muted"> · {{ violation.date }}</span>
+                    }
+                    @if (violation.shift) {
+                    <span class="muted"> · {{ violation.shift }}</span>
+                    }
+                </li>
+                }
+            </ul>
+            <label class="checkbox">
+                <input
+                    type="checkbox"
+                    [checked]="publishForce()"
+                    (change)="updatePublishForce($event)" />
+                Publish anyway (force)
+            </label>
+            @if (publishForce()) {
+            <div class="field reason-field">
+                <label for="publish-reason">
+                    Reason for forced publish <span class="required">*</span>
+                </label>
+                <textarea
+                    id="publish-reason"
+                    rows="3"
+                    [value]="publishReason()"
+                    (input)="updatePublishReason($event)"
+                    placeholder="Explain why this version must be published despite hard violations"></textarea>
+            </div>
+            }
+            } @else {
+            <p class="alert alert-success">No hard rule violations.</p>
+            }
+        }
+    </section>
+
+    <section class="notify-section" aria-live="polite">
+        <h4>Employees to notify</h4>
+        @if (notifiedLoading()) {
+        <p class="muted">Working out which employees are affected…</p>
+        } @else if (notifiedError()) {
+        <p class="alert alert-error" role="alert">{{ notifiedError() }}</p>
+        } @else if (notifiedEmployees(); as employees) {
+            @if (notifiedBasis() === 'changes') {
+                @if (previousPublished(); as previous) {
+                <p class="muted">
+                    Affected by changes compared with the previously published version
+                    {{ previous.versionNumber }}:
+                </p>
+                }
+                @if (employees.length === 0) {
+                <p class="muted">No employees are affected by changes compared with the previous published version.</p>
+                } @else {
+                <p><strong>{{ employees.length }}</strong> employee(s) will be notified:</p>
+                <ul class="notify-list">
+                    @for (employee of employees; track employee.employeeId) {
+                    <li>{{ employee.employeeName }}</li>
+                    }
+                </ul>
+                }
+            } @else if (notifiedBasis() === 'all') {
+            <p class="muted">
+                No previous published version exists; all employees assigned in this version will be notified.
+            </p>
+            @if (employees.length === 0) {
+            <p class="muted">This version has no assigned employees.</p>
+            } @else {
+            <p><strong>{{ employees.length }}</strong> employee(s) will be notified:</p>
+            <ul class="notify-list">
+                @for (employee of employees; track employee.employeeId) {
+                <li>{{ employee.employeeName }}</li>
+                }
+            </ul>
+            }
+            }
+        }
+    </section>
+
+    @if (publishError()) {
+    <p class="alert alert-error" role="alert">{{ publishError() }}</p>
+    }
+    @if (publishBlockedMessage(); as blocked) {
+    <p class="publish-blocked" role="status">{{ blocked }}</p>
+    }
+
+    <div class="actions dialog-actions">
+        <button
+            class="btn"
+            type="button"
+            [disabled]="publishSubmitting()"
+            (click)="cancelPublish()">
+            Cancel
+        </button>
+        <button
+            class="btn btn-primary"
+            type="button"
+            [disabled]="publishDisabled()"
+            (click)="confirmPublish()">
+            {{ publishSubmitting() ? 'Publishing…' : 'Publish' }}
+        </button>
+    </div>
+    }
+</dialog>
+
+<dialog
+    #deleteDialog
+    class="confirm-dialog delete-dialog"
+    aria-labelledby="delete-dialog-title"
+    (cancel)="preventDeleteCancelWhileDeleting($event)"
+    (close)="onDeleteDialogClosed()">
+    @if (deleteTarget(); as target) {
+    <h3 id="delete-dialog-title">Delete version {{ target.versionNumber }}?</h3>
+    <p class="muted">
+        The version will be soft-deleted: it disappears from the version history and roster
+        selection, while its data stays retained in the database.
+    </p>
+    @if (deleteError()) {
+    <p class="alert alert-error" role="alert">{{ deleteError() }}</p>
+    }
+    <div class="actions dialog-actions">
+        <button
+            class="btn"
+            type="button"
+            [disabled]="deleteSubmitting()"
+            (click)="cancelDelete()">
+            Cancel
+        </button>
+        <button
+            class="btn btn-danger"
+            type="button"
+            [disabled]="deleteSubmitting()"
+            (click)="confirmDelete()">
+            {{ deleteSubmitting() ? 'Deleting…' : 'Delete version' }}
+        </button>
+    </div>
+    }
+</dialog>

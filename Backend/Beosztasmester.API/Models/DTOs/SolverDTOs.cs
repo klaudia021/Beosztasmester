@@ -3,7 +3,8 @@ namespace Beosztasmester.Models.DTOs;
 public class StartSolveRequestDto
 {
     public int TimeLimitSeconds { get; set; } = 300;
-    public bool UseGreedyWarmStart { get; set; } = false;
+    public string SolverId { get; set; } = "cpsat";
+    public bool UseGreedyWarmStart { get; set; } = true;
 }
 
 public class SolverRunStatusDto
@@ -33,6 +34,34 @@ public class InfeasibilityExplanationDto
     public List<string> SuggestedFixes { get; set; } = new();
 }
 
+public class SolverConflictDto
+{
+    public string Rule { get; set; } = string.Empty;
+    public string? Date { get; set; }
+    public string? Shift { get; set; }
+    public string? Skill { get; set; }
+    public int? Minimum { get; set; }
+    public int? Maximum { get; set; }
+    public string? Details { get; set; }
+    public List<string> Employees { get; set; } = new();
+    public Guid? DepartmentId { get; set; }
+    public Guid? RuleId { get; set; }
+    public string? RuleTypeCode { get; set; }
+    public string Message { get; set; } = string.Empty;
+    public string? SuggestedFix { get; set; }
+    public List<SolverUnavailabilityRefDto> Unavailabilities { get; set; } = new();
+}
+
+public class SolverUnavailabilityRefDto
+{
+    public Guid Id { get; set; }
+    public Guid EmployeeId { get; set; }
+    public string EmployeeName { get; set; } = string.Empty;
+    public string Type { get; set; } = string.Empty;
+    public string From { get; set; } = string.Empty;
+    public string To { get; set; } = string.Empty;
+}
+
 public class SolverStatusResponseDto
 {
     public string Status { get; set; } = string.Empty; // "RUNNING", "DONE", "FAILED"
@@ -46,6 +75,9 @@ public class SolverStatusResponseDto
     public string Quality { get; set; } = "NONE";
     public bool IsDemo { get; set; }
     public string? Error { get; set; }
+    public List<SolverConflictDto> Conflicts { get; set; } = new();
+    public List<string> InfeasibilityReasons { get; set; } = new();
+    public List<string> SuggestedFixes { get; set; } = new();
 }
 
 public class StartSolveResponseDto

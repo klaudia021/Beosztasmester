@@ -1,0 +1,57 @@
+{
+  "instanceId": "INFEASIBLE-01",
+  "horizon": {
+    "start": "2026-03-01",
+    "days": 14
+  },
+  "shiftTypes": [
+    {
+      "code": "D",
+      "start": "06:00",
+      "durationMin": 480,
+      "night": false
+    },
+    {
+      "code": "A",
+      "start": "14:00",
+      "durationMin": 480,
+      "night": false
+    },
+    {
+      "code": "N",
+      "start": "22:00",
+      "durationMin": 480,
+      "night": true
+    }
+  ],
+  "skills": [
+    "RN",
+    "SENIOR"
+  ],
+  "employees": [
+    {
+      "id": "S999-E001",
+      "contractHoursPerWeek": 32,
+      "skills": [
+        "RN"
+      ],
+      "allowedShiftTypes": [
+        "D",
+        "A",
+        "N"
+      ],
+      "unavailable": []
+    }
+  ],
+  "demand": [
+    {
+      "date": "2026-03-01",
+      "shiftType": "D",
+      "skill": null,
+      "min": 2,
+      "max": null
+    }
+  ],
+  "requests": [],
+  "rules": []
+}

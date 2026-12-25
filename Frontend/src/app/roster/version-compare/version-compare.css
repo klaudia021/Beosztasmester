@@ -1,0 +1,132 @@
+.compare-toolbar {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: flex-end;
+    gap: var(--space-3);
+    margin-bottom: var(--space-4);
+}
+
+.compare-toolbar .field {
+    min-width: 260px;
+    flex: 1 1 260px;
+}
+
+.swap-button {
+    margin-bottom: 4px;
+}
+
+.summary-cards {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(120px, 1fr));
+    gap: var(--space-3);
+    margin-bottom: var(--space-4);
+}
+
+.summary-card {
+    display: flex;
+    flex-direction: column;
+    gap: 2px;
+    padding: var(--space-3);
+    border: 1px solid var(--color-border);
+    border-radius: var(--radius);
+    background: #fafbfc;
+}
+
+.summary-value {
+    font-size: 22px;
+    font-weight: 700;
+}
+
+.summary-label {
+    font-size: 12px;
+    text-transform: uppercase;
+    letter-spacing: 0.04em;
+    color: var(--color-muted);
+}
+
+.summary-tables {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(300px, 1fr));
+    gap: var(--space-4);
+    margin-bottom: var(--space-4);
+}
+
+.summary-table-section h3,
+.diff-grid-section h3 {
+    margin: 0 0 var(--space-2);
+    font-size: 15px;
+}
+
+.table.compact th,
+.table.compact td {
+    padding: 7px 10px;
+}
+
+.diff-grid-wrap {
+    overflow-x: auto;
+    border: 1px solid var(--color-border);
+    border-radius: var(--radius);
+}
+
+.diff-grid {
+    width: 100%;
+    border-collapse: collapse;
+    font-size: 13px;
+}
+
+.diff-grid th,
+.diff-grid td {
+    padding: 8px 10px;
+    border-bottom: 1px solid var(--color-border);
+    border-right: 1px solid var(--color-border);
+    text-align: left;
+    white-space: nowrap;
+}
+
+.diff-grid thead th {
+    background: #fafbfc;
+    font-size: 12px;
+    color: var(--color-muted);
+}
+
+.diff-grid tbody th {
+    position: sticky;
+    left: 0;
+    background: var(--color-surface);
+    z-index: 1;
+}
+
+.diff-cell {
+    display: inline-flex;
+    align-items: center;
+    gap: 4px;
+    padding: 2px 7px;
+    border-radius: 6px;
+    font-weight: 600;
+}
+
+.diff-added {
+    background: #e6f4ea;
+    color: #1e7b34;
+    box-shadow: inset 0 0 0 1px #8fd19e;
+}
+
+.diff-removed {
+    background: #fdecea;
+    color: var(--color-danger-hover);
+    box-shadow: inset 0 0 0 1px #f4c7c3;
+}
+
+.diff-modified {
+    background: #fff4d6;
+    color: #8a5a00;
+    box-shadow: inset 0 0 0 1px #e3c56b;
+}
+
+.diff-arrow {
+    color: var(--color-muted);
+}
+
+.no-differences {
+    margin: var(--space-4) 0 0;
+}
